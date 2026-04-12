@@ -3,7 +3,7 @@ from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from collections import Counter
 
-def evaluation(output: str) -> None:
+def token_level_eval(output: str) -> None:
     extracted_token = output.lower().split()
 
     with open("en.wikipedia.org_wiki_Minerva.txt", "r", encoding="utf-8") as gs:
@@ -72,6 +72,6 @@ async def main():
         with open ("output.md", "w", encoding="utf-8") as file:
             file.write(output)
         
-        evaluation(output)
+        token_level_eval(output)
 
 asyncio.run(main())
