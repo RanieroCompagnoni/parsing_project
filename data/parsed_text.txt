@@ -1,0 +1,270 @@
+BabelNet is a multilingual lexical-semantic knowledge graph, ontology and encyclopedic dictionary developed at the NLP group of the Sapienza University of Rome under the supervision of Roberto Navigli.[1][2] BabelNet was automatically created by linking Wikipedia to the most popular computational lexicon of the English language, WordNet. The integration is done using an automatic mapping and by filling in lexical gaps in resource-poor languages by using statistical machine translation. The result is an encyclopedic dictionary that provides concepts and named entities lexicalized in many languages and connected with large amounts of semantic relations. Additional lexicalizations and definitions are added by linking to free-license wordnets, OmegaWiki, the English Wiktionary, Wikidata, FrameNet, VerbNet and others. Similarly to WordNet, BabelNet groups words in different languages into sets of synonyms, called Babelsynsets. For each Babel synset, BabelNet provides short definitions (called glosses) in many languages harvested from both WordNet and Wikipedia. 
+As of December 2023[update], BabelNet (version 5.3) covers 600 languages. It contains almost 23 million synsets and around 1.7 billion word senses (regardless of their language). Each Babel synset contains 2 synonyms per language, i.e., word senses, on average. The semantic network includes all the lexico-semantic relations from WordNet (hypernymy and hyponymy, meronymy and holonymy, antonymy and synonymy, etc., totaling around 364,000 relation edges) as well as an underspecified relatedness relation from Wikipedia (totaling around 1.9 billion edges).[1] Version 5.3 also associates around 61 million images with Babel synsets and provides a Lemon RDF encoding of the resource,[3] available via a SPARQL endpoint. 2.67 million synsets are assigned domain labels. 
+BabelNet has been shown to enable multilingual natural language processing applications. The lexicalized knowledge available in BabelNet has been shown to obtain state-of-the-art results in: 
+BabelNet received the META prize 2015 for "groundbreaking work in overcoming language barriers through a multilingual lexicalised semantic network and ontology making use of heterogeneous data sources". 
+The Artificial Intelligence Journal paper that describes BabelNet[1] won the Prominent Paper Award in 2017.[9]
+BabelNet featured prominently in a Time magazine article[10] about the new age of innovative and up-to-date lexical knowledge resources available on the Web. 
+BabelNet
+Contents
+Statistics of BabelNet
+Applications
+Prizes and acknowledgments
+See also
+References
+External links
+* Main page
+* Contents
+* Current events
+* Random article
+* About Wikipedia
+* Contact us
+* Help
+* Learn to edit
+* Community portal
+* Recent changes
+* Upload file
+* Special pages
+* Donate
+* Create account
+* Log in
+* Donate
+* Create account
+* Log in
+* (Top)
+* 1 Statistics of BabelNet
+
+
+* 2 Applications
+
+
+* 3 Prizes and acknowledgments
+
+
+* 4 See also
+
+
+* 5 References
+
+
+* 6 External links
+
+
+* Afrikaans
+* العربية
+* বাংলা
+* Català
+* Español
+* فارسی
+* Français
+* Italiano
+* 日本語
+* 한국어
+* Português
+* 粵語
+* 中文
+* Article
+* Talk
+* Read
+* Edit
+* View history
+* Read
+* Edit
+* View history
+* What links here
+* Related changes
+* Upload file
+* Permanent link
+* Page information
+* Cite this page
+* Get shortened URL
+* Download as PDF
+* Printable version
+* Wikidata item
+* Virtuoso Universal Server
+* Lucene
+* Multilingual encyclopedic dictionary
+* Linked data
+* Semantic relatedness,[4][5]
+* Multilingual word-sense disambiguation[6] and entity linking, with the Babelfy system,[7]
+* Video games with a purpose.[8]
+* Babelfy
+* EuroWordNet
+* Knowledge acquisition
+* Linguistic Linked Open Data
+* Semantic network
+* Semantic relatedness
+* Wikidata
+* Wiktionary
+* Word sense disambiguation
+* Word sense induction
+* UBY
+ ^ a b c_ R. Navigli and S. P Ponzetto. 2012. BabelNet: The Automatic Construction, Evaluation and Application of a Wide-Coverage Multilingual Semantic Network. Artificial Intelligence, 193, Elsevier, pp. 217-250.
+* ^ R. Navigli, S. P. Ponzetto. BabelNet: Building a Very Large Multilingual Semantic Network. Proc. of the 48th Annual Meeting of the Association for Computational Linguistics (ACL 2010), Uppsala, Sweden, July 11–16, 2010, pp. 216–225.
+* ^ M. Ehrmann, F. Cecconi, D. Vannella, J. McCrae, P. Cimiano, R. Navigli. Representing Multilingual Data as Linked Data: the Case of BabelNet 2.0. Proc. of the 9th Language Resources and Evaluation Conference (LREC 2014), Reykjavik, Iceland, 26–31 May 2014.
+* ^ R. Navigli and S. Ponzetto. 2012. BabelRelate! A Joint Multilingual Approach to Computing Semantic Relatedness Archived 2016-03-03 at the Wayback Machine. Proc. of the 26th AAAI Conference on Artificial Intelligence (AAAI 2012), Toronto, Canada, pp. 108-114.
+* ^ J. Camacho-Collados, M. T. Pilehvar and R. Navigli. NASARI: a Novel Approach to a Semantically-Aware Representation of Items. Proc. of the 2015 Conference of the North American Chapter of the Association for Computational Linguistics (NAACL 2015), Denver, Colorado (US), 31 May-5 June 2015, pp. 567-577.
+* ^ R. Navigli and S. Ponzetto. Joining Forces Pays Off: Multilingual Joint Word Sense Disambiguation. Proc. of the 2012 Conference on Empirical Methods in Natural Language Processing (EMNLP 2012), Jeju, Korea, July 12–14, 2012, pp. 1399-1410.
+* ^ A. Moro, A. Raganato, R. Navigli. Entity Linking meets Word Sense Disambiguation: a Unified Approach Archived 2014-08-08 at the Wayback Machine Transactions of the Association for Computational Linguistics (TACL), 2, pp. 231-244, 2014.
+* ^ D. Jurgens, R. Navigli.  "It's All Fun and Games until Someone Annotates: Video Games with a Purpose for Linguistic Annotation" (PDF). Archived from the original on January 3, 2015. Retrieved 2015-01-03.`{{cite web}}`: CS1 maint: bot: original URL status unknown (link) Transactions of the Association for Computational Linguistics (TACL), 2, pp. 449-464, 2014.
+* ^ "AIJ Awards: List of Current and Previous Winners".
+ ^ Steinmetz, Katy (May 12, 2016). "Redefining the Modern Dictionary". Time_. 187 : 20-21.
+* Official website
+* v
+* t
+* e
+* AI-complete
+* Bag-of-words
+ n_ -gram
+  * Bigram
+  * Trigram
+
+
+* Bigram
+* Trigram
+* Computational linguistics
+* Natural language understanding
+* Stop words
+* Text processing
+* Argument mining
+* Collocation extraction
+* Concept mining
+* Coreference resolution
+* Deep linguistic processing
+* Distant reading
+* Information extraction
+* Named-entity recognition
+* Ontology learning
+* Parsing
+  * semantic
+  * syntactic
+
+
+* semantic
+* syntactic
+* Part-of-speech tagging
+* Semantic analysis
+* Semantic role labeling
+* Semantic decomposition
+* Semantic similarity
+* Sentiment analysis
+* Stylometry
+  * adversarial
+
+
+* adversarial
+* Terminology extraction
+* Text mining
+* Textual entailment
+* Truecasing
+* Word-sense disambiguation
+* Word-sense induction
+* Compound-term processing
+* Lemmatization
+* Lexical analysis
+* Text chunking
+* Stemming
+* Sentence segmentation
+* Word segmentation
+* Multi-document summarization
+* Sentence extraction
+* Text simplification
+* Computer-assisted
+* Example-based
+* Rule-based
+* Statistical
+* Transfer-based
+* Neural
+* BERT
+* Document-term matrix
+* Explicit semantic analysis
+* fastText
+* GloVe
+* Language model
+  * large
+  * small
+
+
+* large
+* small
+* Latent semantic analysis
+* Long short-term memory
+* Seq2seq
+* Transformer
+* Word embedding
+* Word2vec
+* Corpus linguistics
+* Lexical resource
+* Linguistic Linked Open Data
+* Machine-readable dictionary
+* Parallel text
+* PropBank
+* Semantic network
+* Simple Knowledge Organization System
+* Speech corpus
+* Text corpus
+* Thesaurus (information retrieval)
+* Treebank
+* Universal Dependencies
+* BabelNet
+* Bank of English
+* DBpedia
+* FrameNet
+* Google Ngram Viewer
+* UBY
+* WordNet
+* Wikidata
+* Speech recognition
+* Speech segmentation
+* Speech synthesis
+* Natural language generation
+* Optical character recognition
+* Document classification
+* Latent Dirichlet allocation
+* Pachinko allocation
+* Automated essay scoring
+* Concordancer
+* Grammar checker
+* Predictive text
+* Pronunciation assessment
+* Spell checker
+* Chatbot
+* Interactive fiction
+* Question answering
+* Virtual assistant
+* Voice user interface
+* Formal semantics
+* Gensim
+* Hallucination
+* Natural Language Toolkit
+* spaCy
+* Lexical databases
+* Knowledge bases
+* Ontology (information science)
+* Knowledge representation
+* Computational linguistics
+* Online dictionaries
+* Multilingualism
+* Webarchive template wayback links
+* CS1 maint: bot: original URL status unknown
+* Articles with short description
+* Short description is different from Wikidata
+* Articles containing potentially dated statements from December 2023
+* All articles containing potentially dated statements
+* Official website different in Wikidata and Wikipedia
+* This page was last edited on 10 February 2025, at 03:36 (UTC).
+* Text is available under the Creative Commons Attribution-ShareAlike 4.0 License; additional terms may apply. By using this site, you agree to the Terms of Use and Privacy Policy. Wikipedia® is a registered trademark of the Wikimedia Foundation, Inc., a non-profit organization.
+* Privacy policy
+* About Wikipedia
+* Disclaimers
+* Contact Wikipedia
+* Legal & safety contacts
+* Code of Conduct
+* Developers
+* Statistics
+* Cookie statement
+* Mobile view
+* ![Wikimedia Foundation](https://en.wikipedia.org/static/images/footer/wikimedia.svg)
+ ![Powered by MediaWiki](https://en.wikipedia.org/w/resources/assets/mediawikicompact.svg)
+  *[v]: View this template
+  *[t]: Discuss this template
+  *[e]: Edit this template
