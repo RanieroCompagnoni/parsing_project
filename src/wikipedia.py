@@ -66,7 +66,7 @@ async def main():
         output = re.sub(r'\*\*(.*?)\*\*', r'\1', output)
         #toglie simboli _ _ parole in corsivo
         output = re.sub(r'_(.*?)_', r'\1', output)
-        #toglie [numero] , se usavo excluded nel crawler toglieva anche testo informativo
+        #toglie [numero] , se usavo excluded sup nel crawler toglieva anche testo informativo
         output = re.sub(r'\[\d+\]', '', output)
 
         with open ("output.md", "w", encoding="utf-8") as file:
