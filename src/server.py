@@ -16,7 +16,6 @@ class ParserOutput(BaseModel):
     parsed_text : str
 
 class ParserConfig(BaseModel):
-    css_selector : str
     target_elements : List[str]
     excluded_selector : str
 
@@ -26,14 +25,12 @@ SUPPORTED_DOMAINS = {"en.wikipedia.org"}
 def get_parser_config(domain : str) -> ParserConfig:
     parsers = {
         "en.wikipedia.org" :  ParserConfig(
-            css_selector = "div.mw-body-content",
             target_elements = ["p,h2,h3"],
-            excluded_selector = "h2#See_also, h2#References, h2#External_links, h3#Bibliography"
+            excluded_selector = "h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label"
         )
     }
 
     return parsers.get(domain,ParserConfig(
-                        css_selector = "body",
                         target_elements = ["p"],
                         excluded_selector = ""
                     ))
@@ -55,8 +52,7 @@ async def parse(url : str) -> ParserOutput:
     )
 
     browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, 
-                                css_selector = config.css_selector,
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                 target_elements=config.target_elements,
                                 excluded_selector = config.excluded_selector,
                                 markdown_generator=md_generator)

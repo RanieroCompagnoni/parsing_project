@@ -39,10 +39,9 @@ async def main():
     )
 
     browser_cfg = BrowserConfig(headless=False)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, 
-                                   css_selector="div.mw-body-content",
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=["p,h2,h3"],
-                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography",
+                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label",
                                    markdown_generator=md_generator)
     """
     manca la gestione delle liste <ul><li> (si perde un po' di info) ma 
