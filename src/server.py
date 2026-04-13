@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 import re
-from typing import Dict, List, Optional
+from typing import List, Optional
 
 app = FastAPI(title="Parser")
 
@@ -31,7 +31,7 @@ def get_parser_config(domain : str) -> ParserConfig:
             excluded_selector = "h2#See_also, h2#References, h2#External_links, h3#Bibliography"
         )
     }
-    
+
     return parsers.get(domain,ParserConfig(
                         css_selector = "body",
                         target_elements = ["p"],
@@ -68,6 +68,9 @@ async def parse(url : str) -> ParserOutput:
             config = crawler_cfg
         )
 
+        if not result:
+            raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
+    
         parsed_text = result.markdown
         parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
         parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
