@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from urllib.parse import urlparse
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
-import re
+import re, json, os
 from typing import List, Optional, Counter, Dict
 
 app = FastAPI(title="Parser")
@@ -30,7 +30,24 @@ class EvaluationOutput(BaseModel):
 class Domains(BaseModel):
     domains : List[str]
 
-SUPPORTED_DOMAINS = {"en.wikipedia.org"}
+class GoldStandardOutput(BaseModel):
+    url : str
+    domain : str
+    title : Optional[str] = None
+    html_text : str
+    gold_text : str
+
+def get_supported_domains():
+    server_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(server_dir)
+    progetto_dir = os.path.dirname(backend_dir)
+
+    file_path = os.path.join(progetto_dir, "domains.json")
+    with open(file_path,"r") as f:
+        data = json.load(f)
+        return set(data.get("domains",[]))
+    
+SUPPORTED_DOMAINS = get_supported_domains()
 
 def get_parser_config(domain : str) -> ParserConfig:
     parsers = {
@@ -96,6 +113,29 @@ def get_domains()->Domains:
     return Domains(
         domains = list(SUPPORTED_DOMAINS)
     )
+
+@app.get("/gold_standard")
+async def gold_standard(url : str) -> GoldStandardOutput:
+    parsed_url = urlparse(url)
+    domain = parsed_url.netloc
+
+    browser_cfg = BrowserConfig(headless=True)
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS)
+
+    async with AsyncWebCrawler(config=browser_cfg) as crawler:
+
+        result = await crawler.arun(
+            url = url,
+            config = crawler_cfg
+        )
+
+    return GoldStandardOutput(
+            url = url,
+            domain = domain,
+            title = result.metadata.get("title"),
+            html_text = result.html,
+            gold_text = ""
+        )
 
 @app.post("/evaluate")
 def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
