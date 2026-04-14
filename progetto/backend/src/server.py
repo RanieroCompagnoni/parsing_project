@@ -27,6 +27,9 @@ class TokenLevelEval(BaseModel):
 class EvaluationOutput(BaseModel):
     token_level_eval: TokenLevelEval
 
+class Domains(BaseModel):
+    domains : List[str]
+
 SUPPORTED_DOMAINS = {"en.wikipedia.org"}
 
 def get_parser_config(domain : str) -> ParserConfig:
@@ -87,6 +90,12 @@ async def parse(url : str) -> ParserOutput:
             html_text = result.html,
             parsed_text = parsed_text
         )
+
+@app.get("/domains")
+def get_domains()->Domains:
+    return Domains(
+        domains = list(SUPPORTED_DOMAINS)
+    )
 
 @app.post("/evaluate")
 def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
