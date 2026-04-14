@@ -4,7 +4,7 @@ from urllib.parse import urlparse
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 import re
-from typing import List, Optional
+from typing import List, Optional, Counter, Dict
 
 app = FastAPI(title="Parser")
 
@@ -19,6 +19,13 @@ class ParserConfig(BaseModel):
     target_elements : List[str]
     excluded_selector : str
 
+class TokenLevelEval(BaseModel):
+    precision: float
+    recall: float
+    f1: float
+
+class EvaluationOutput(BaseModel):
+    token_level_eval: TokenLevelEval
 
 SUPPORTED_DOMAINS = {"en.wikipedia.org"}
 
@@ -80,6 +87,36 @@ async def parse(url : str) -> ParserOutput:
             html_text = result.html,
             parsed_text = parsed_text
         )
+
+@app.post("/evaluate")
+def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
+    extracted_token = parsed_text.lower().split()
+
+    gs_token = gold_text.lower().split()
+
+    #dizionari con [token : conteggio_apparizioni_token]
+    extracted_counter = Counter(extracted_token)
+    gs_counter = Counter(gs_token)
+
+    #prendi solo token comuni e con il minimo di conteggio 
+    intersection = extracted_counter & gs_counter
+
+    #sommo tutti i conteggi dell'intersezione (token corretti)
+    correct = sum(intersection.values())
+
+    precision = correct / sum(extracted_counter.values()) 
+
+    recall = correct / sum(gs_counter.values())
+
+    f1 = 2 * precision * recall / (precision + recall)
+
+    return EvaluationOutput(
+        token_level_eval=TokenLevelEval(
+            precision=precision,
+            recall=recall,
+            f1=f1
+        )
+    )
 
 if __name__ == "__main__":
     import uvicorn
