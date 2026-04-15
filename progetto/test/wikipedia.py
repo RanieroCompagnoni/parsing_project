@@ -8,8 +8,8 @@ def token_level_eval(output: str, url : str) -> None:
         "https://en.wikipedia.org/wiki/BabelNet" : "en.wikipedia.org_wiki_BabelNet.txt",
         "https://en.wikipedia.org/wiki/Minerva" : "en.wikipedia.org_wiki_Minerva.txt",
         "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/" : "it.uefa.com⁄news-media⁄news⁄02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe.txt",
-        "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "https:⁄⁄www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
-        "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "https:⁄⁄it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt"
+        "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
+        "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt"
     }
     
     
