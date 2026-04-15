@@ -9,7 +9,9 @@ def token_level_eval(output: str, url : str) -> None:
         "https://en.wikipedia.org/wiki/Minerva" : "en.wikipedia.org_wiki_Minerva.txt",
         "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/" : "it.uefa.com⁄news-media⁄news⁄02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe.txt",
         "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
-        "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt"
+        "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt",
+        "https://variety.com/2025/music/news/go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492/" : "variety.com⁄2025⁄music⁄news⁄go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492.txt",
+        "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments" : "variety.com⁄2026⁄film⁄news⁄john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217⁄#article-comments.txt"
     }
     
     
@@ -41,12 +43,15 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/"
+    url_crawl = "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments"
+
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
-    if "wikipedia" not in url_crawl.strip('.'):
-        target_e = ["p,h1,h2,h3,li"]
-    else:
+    if "wikipedia.org" in url_crawl.strip('/'):
         target_e = ["p,h1,h2,h3"]
+    elif "variety.com" in url_crawl.strip('/'):
+        target_e = ["article"]
+    else:
+        target_e = ["p,h1,h2,h3,li"]
     
     md_generator = DefaultMarkdownGenerator(
         options={
@@ -57,7 +62,7 @@ async def main():
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
-                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container",
+                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
                                    markdown_generator=md_generator)
     """
     manca la gestione delle liste <ul><li> (si perde un po' di info) ma 
@@ -76,6 +81,8 @@ async def main():
 
         output = result.markdown
         output_token_eval = result.markdown
+        
+        """PULIZIA TESTO PARSATO"""
 
         #toglie simboli ## titoli
         output_token_eval = re.sub(r'^#+\s+', '', output_token_eval, flags=re.MULTILINE)
@@ -85,7 +92,7 @@ async def main():
         output_token_eval = re.sub(r'_(.*?)_', r'\1', output_token_eval)
         #toglie [numero] , se usavo excluded sup nel crawler toglieva anche testo informativo
         output_token_eval = re.sub(r'\[\d+\]', '', output_token_eval)
-        ##pulizia ** non matchati
+        #pulizia ** non matchati
         output_token_eval = re.sub(r'\*\*', '', output_token_eval)
         
         
@@ -93,13 +100,10 @@ async def main():
         output = re.sub(r'\*\*(.*?)\*\*', r'\1', output)
         #toglie simboli _ _ parole in corsivo
         output = re.sub(r'_(.*?)_', r'\1', output)
-        
+        #pulizia ** non matchati
         output = re.sub(r'\*\*', '', output)
         
         
-        
-        
-
         with open ("output.md", "w", encoding="utf-8") as file:
             file.write(output)
         
