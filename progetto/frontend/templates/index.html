@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web UI</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 40px;
+            background-color: #f4f4f9;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        .result-box {
+            background: #eee;
+            padding: 15px;
+            margin-top: 20px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Web UI</h1>
+        <h3>Domini supportati:</h3>
+        <ul>
+            {% for domain in domains %}
+                <li>{{ domain }}</li>
+            {%else%}
+                <li class="error">Nessun dominio supportato</li>
+            {% endfor %}
+        </ul>
+
+        <hr>
+
+        <h3>Test Parser:</h3>
+        <form method="post" action="/parse">
+            <label for="url">Inserire URL:</label><br>
+            <input type="text" id="url" name="url" required style="width: 80%; padding: 8px; margin-top: 5px;"><br><br>
+            <button type="submit" style="padding: 8px 15px;">Parsa URL</button>
+        </form>
+
+        {% if error_message %}
+            <p class="error">Errore:{{ error_message }}</p>
+        {% endif %}
+
+        {% if parsed_output %}
+            <h3>Output del Parser:</h3>
+            <p><strong>Titolo:</strong> {{ parsed_output.title }}</p>
+            <p><strong>Dominio:</strong> {{ parsed_output.domain }}</p>
+
+            <h4>Testo pulito:</h4>
+            <div class="result-box">{{ parsed_output.parsed_text }}</div>
+        {% endif %}
+    </div>
+    
+</body>
+</html>
