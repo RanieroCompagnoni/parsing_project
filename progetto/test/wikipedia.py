@@ -3,10 +3,19 @@ from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from collections import Counter
 
-def token_level_eval(output: str) -> None:
+def token_level_eval(output: str, url : str) -> None:
+    dic_url_text = {
+        "https://en.wikipedia.org/wiki/BabelNet" : "en.wikipedia.org_wiki_BabelNet.txt",
+        "https://en.wikipedia.org/wiki/Minerva" : "en.wikipedia.org_wiki_Minerva.txt",
+        "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/" : "it.uefa.com⁄news-media⁄news⁄02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe.txt",
+        "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
+        "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt"
+    }
+    
+    
     extracted_token = output.lower().split()
-
-    with open("en.wikipedia.org_wiki_Minerva.txt", "r", encoding="utf-8") as gs:
+    filename = dic_url_text[url]
+    with open(filename, "r", encoding="utf-8") as gs:
         gs_text = gs.read()
         gs_token = gs_text.lower().split()
 
@@ -31,7 +40,14 @@ def token_level_eval(output: str) -> None:
     print(f"F1: {F1:.4f}")
 
 async def main():
-
+    #INSERISCI URL DA PARSARE
+    url_crawl = "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/"
+    #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
+    if "wikipedia" not in url_crawl.strip('.'):
+        target_e = ["p,h1,h2,h3,li"]
+    else:
+        target_e = ["p,h1,h2,h3"]
+    
     md_generator = DefaultMarkdownGenerator(
         options={
             "ignore_links" : True
@@ -40,8 +56,8 @@ async def main():
 
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
-                                   target_elements=["p,h2,h3"],
-                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label",
+                                   target_elements=target_e,
+                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container",
                                    markdown_generator=md_generator)
     """
     manca la gestione delle liste <ul><li> (si perde un po' di info) ma 
@@ -50,27 +66,43 @@ async def main():
     il codice va bene a meno di pagine wiki con molte info in tabelle e liste
     in quel caso si ottiene recall bassa
     """
+    
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
-
+        
         result = await crawler.arun(
-            url = "https://en.wikipedia.org/wiki/Minerva",
+            url = url_crawl,
             config = crawler_cfg
         )
 
         output = result.markdown
+        output_token_eval = result.markdown
 
         #toglie simboli ## titoli
-        output = re.sub(r'^#+\s+', '', output, flags=re.MULTILINE)
+        output_token_eval = re.sub(r'^#+\s+', '', output_token_eval, flags=re.MULTILINE)
         #toglie simboli ** ** parole in grassetto
+        output_token_eval = re.sub(r'\*\*(.*?)\*\*', r'\1', output_token_eval)
+        #toglie simboli _ _ parole in corsivo
+        output_token_eval = re.sub(r'_(.*?)_', r'\1', output_token_eval)
+        #toglie [numero] , se usavo excluded sup nel crawler toglieva anche testo informativo
+        output_token_eval = re.sub(r'\[\d+\]', '', output_token_eval)
+        ##pulizia ** non matchati
+        output_token_eval = re.sub(r'\*\*', '', output_token_eval)
+        
+        
+        #pulisce il markdown finale
         output = re.sub(r'\*\*(.*?)\*\*', r'\1', output)
         #toglie simboli _ _ parole in corsivo
         output = re.sub(r'_(.*?)_', r'\1', output)
-        #toglie [numero] , se usavo excluded sup nel crawler toglieva anche testo informativo
-        output = re.sub(r'\[\d+\]', '', output)
+        
+        output = re.sub(r'\*\*', '', output)
+        
+        
+        
+        
 
         with open ("output.md", "w", encoding="utf-8") as file:
             file.write(output)
         
-        token_level_eval(output)
+        token_level_eval(output_token_eval, url_crawl)
 
 asyncio.run(main())
