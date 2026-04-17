@@ -18,14 +18,22 @@ async def home(request: Request):
         print(f"Errore nella richiesta al backend: {e}")
         domini_supportati = []
     
-    return templates.TemplateResponse("index.html", { #passa la lista dei domini supportati al template index.html e renderizza la pagina
-        "request": request,
-        "domini": domini_supportati,
-        "parsed_output": None
-    })
+    return templates.TemplateResponse( #passa la lista dei domini supportati al template index.html e renderizza la pagina
+        request=request,
+        name="index.html",
+        context={
+            "domains": domini_supportati,
+            "parsed_output": None
+        }
+    )
     
 @app.post("/parse", response_class=HTMLResponse)
 async def parse(request: Request, url: str = Form(...)): #quando l'utente invia il form con l'url da parsare, fai una richiesta al backend per ottenere il risultato del parsing e poi renderizza la pagina con il risultato
+    try:
+        response = requests.get(f"{BACKEND_URL}/domains")
+        domini_supportati = response.json().get("domains", [])
+    except:
+        domini_supportati = []
     
     try:
         response = requests.get(f"{BACKEND_URL}/parse", params={"url": url})
@@ -39,9 +47,12 @@ async def parse(request: Request, url: str = Form(...)): #quando l'utente invia 
         parsed_output = None
         error_message = str(e)
     
-    return templates.TemplateResponse("index.html", { #ricarica la pagina index.html con il risultato del parsing o con un messaggio di errore
-        "request": request,
-        "domini": [],
-        "parsed_output": parsed_output,
-        "error_message": error_message
-    })
+    return templates.TemplateResponse( #ricarica la pagina index.html con il risultato del parsing o con un messaggio di errore
+        request=request,
+        name="index.html",
+        context={
+            "domains": domini_supportati,
+            "parsed_output": parsed_output,
+            "error_message": error_message
+        }
+    )

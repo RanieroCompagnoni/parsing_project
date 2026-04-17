@@ -40,9 +40,8 @@ class GoldStandardOutput(BaseModel):
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    progetto_dir = os.path.dirname(backend_dir)
 
-    file_path = os.path.join(progetto_dir, "domains.json")
+    file_path = os.path.join(backend_dir, "domains.json")
     with open(file_path,"r") as f:
         data = json.load(f)
         return set(data.get("domains",[]))
