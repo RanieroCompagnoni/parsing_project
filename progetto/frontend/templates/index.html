@@ -22,6 +22,8 @@
             margin-top: 20px;
             border-radius: 5px;
             white-space: pre-wrap;
+            height: 400px;
+            overflow-y: auto;
         }
         .error {
             color: red;
@@ -46,7 +48,13 @@
         <h3>Test Parser:</h3>
         <form method="post" action="/parse">
             <label for="url">Inserire URL:</label><br>
-            <input type="text" id="url" name="url" required style="width: 80%; padding: 8px; margin-top: 5px;"><br><br>
+            <input type="url" id="url" name="url" list="gs-urls" required style="width: 80%; padding: 8px; margin-top: 5px;"><br><br>
+            <datalist id="gs-urls">
+                {% for gs in gs_urls %}
+                    <option value="{{ gs }}">
+                {% endfor %}
+            </datalist>
+            <br><br>
             <button type="submit" style="padding: 8px 15px;">Parsa URL</button>
         </form>
 
@@ -55,12 +63,36 @@
         {% endif %}
 
         {% if parsed_output %}
-            <h3>Output del Parser:</h3>
-            <p><strong>Titolo:</strong> {{ parsed_output.title }}</p>
-            <p><strong>Dominio:</strong> {{ parsed_output.domain }}</p>
+            <hr style="margin: 30px;">
+            <h2>Risultati per: <a href="{{ parsed_output.url }}" target="_blank" style="font-size: 18px;">{{ parsed_output.url }}</a></h2>
 
-            <h4>Testo pulito:</h4>
-            <div class="result-box">{{ parsed_output.parsed_text }}</div>
+            {% if metrics %}
+            <div style="background: #dff0d8; padding: 15px; border-radius: 5px; margin-top: 20px; border-left: 5px solid #28a745;">
+                <h3 style="margin-top: 0;">Valutazione Quantitativa (vs Gold Standard)</h3>
+                <p style="margin-bottom:0; font-size: 16px;">
+                    <strong>Precisione:</strong> {{ metrics.precision | round(4) }} &nbsp;|&nbsp;<br>
+                    <strong>Recall:</strong> {{ metrics.recall | round(4) }} &nbsp;|&nbsp;<br>
+                    <strong>F1-Score:</strong> {{ metrics.f1 | round(4) }}
+                </p>
+            </div>
+            {% endif %}
+            <div style="display: flex; gap: 20px;">
+                <div style="flex: 1;">
+                    <h3>Output Parsato</h3>
+                    <div class="result-box">{{ parsed_output.parsed_text }}</div>
+                </div>
+
+                {% if gs_data %}
+                <div style="flex: 1;">
+                    <h3>Gold Standard</h3>
+                    <div class="result-box" style="background-color: #f0f8ff; border: 1px solid #cce5ff;">{{ gs_data.gold_text }}</div>
+                </div>
+                {% endif %}
+            </div>
+
+            <h3 style="margin-top: 30px;">HTML grezzo (anteprima)</h3>
+            <textarea style="width: 100%; height: 200px; padding: 10px; background-color: #f8f9fa border: 1px solid #ced4da; border-radius: 4px;" readonly>{{ parsed_output.html_text[:1000] }}...</textarea>
+
         {% endif %}
     </div>
     
