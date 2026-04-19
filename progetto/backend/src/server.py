@@ -36,11 +36,15 @@ class GoldStandardOutput(BaseModel):
     title : Optional[str] = None
     html_text : str
     gold_text : str
+    
+class ParseHtmlInput(BaseModel):
+    url: str
+    html_text: str
 
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
     file_path = os.path.join(project_dir, "domains.json")
     with open(file_path,"r") as f:
         data = json.load(f)
@@ -109,7 +113,10 @@ async def parse_from_url(url : str) -> ParserOutput:
         )
 
 @app.post("/parse")
-async def parse_from_html(url : str, html_text: str) -> ParserOutput:
+async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
+    url = payload.url
+    html_text = payload.html_text
+    
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
@@ -172,7 +179,7 @@ def gold_standard(url : str) -> GoldStandardOutput:
     filename = domain.replace('.', '_') + '_gs.json'
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
@@ -203,7 +210,7 @@ def full_gold_standard(domain : str) -> dict:
     filename = domain.replace('.', '_') + '_gs.json'
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
@@ -229,7 +236,7 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
     filename = domain.replace('.', '_') + '_gs.json'
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
@@ -254,9 +261,9 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
             total_f1 += eval_result.token_level_eval.f1
             count += 1
 
-        avg_precision = total_precision / count
-        avg_recall = total_recall / count
-        avg_f1 = total_f1 / count
+        avg_precision = total_precision / count if count > 0 else 0
+        avg_recall = total_recall / count if count > 0 else 0
+        avg_f1 = total_f1 / count if count > 0 else 0
 
         return EvaluationOutput(
         token_level_eval=TokenLevelEval(
@@ -281,12 +288,12 @@ def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
 
     #sommo tutti i conteggi dell'intersezione (token corretti)
     correct = sum(intersection.values())
-
-    precision = correct / sum(extracted_counter.values()) 
-
-    recall = correct / sum(gs_counter.values())
-
-    f1 = 2 * precision * recall / (precision + recall)
+    total_extracted = sum(extracted_counter.values())
+    total_gs = sum(gs_counter.values())
+    
+    precision = (correct /total_extracted) if total_extracted > 0 else 0
+    recall = (correct / total_gs) if total_gs > 0 else 0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
 
     return EvaluationOutput(
         token_level_eval=TokenLevelEval(
