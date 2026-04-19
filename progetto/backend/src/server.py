@@ -94,7 +94,7 @@ async def parse(url : str) -> ParserOutput:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
         parsed_text = result.markdown if result.markdown else ""
-        
+
         parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
         parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
@@ -105,6 +105,53 @@ async def parse(url : str) -> ParserOutput:
             domain = domain,
             title = result.metadata.get("title"),
             html_text = result.html,
+            parsed_text = parsed_text
+        )
+
+@app.post("/parse")
+async def parse(url : str, html_text: str) -> ParserOutput:
+    parsed_url = urlparse(url)
+    domain = parsed_url.netloc
+
+    if domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(status_code=400,detail=f"Dominio non supportato : {domain}")
+    
+    config = get_parser_config(domain)
+
+    md_generator = DefaultMarkdownGenerator(
+        options={
+            "ignore_links" : True
+        }
+    )
+
+    browser_cfg = BrowserConfig(headless=True)
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
+                                target_elements=config.target_elements,
+                                excluded_selector = config.excluded_selector,
+                                markdown_generator=md_generator)
+
+    async with AsyncWebCrawler(config=browser_cfg) as crawler:
+
+        result = await crawler.arun(
+            url = f"raw:{html_text}",
+            config = crawler_cfg
+        )
+
+        if not result:
+            raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
+    
+        parsed_text = result.markdown if result.markdown else ""
+
+        parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
+        parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
+        parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
+        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+
+        return ParserOutput(
+            url = url,
+            domain = domain,
+            title = result.metadata.get("title"),
+            html_text = html_text,
             parsed_text = parsed_text
         )
 
