@@ -114,7 +114,7 @@ def get_domains()->Domains:
     )
 
 @app.get("/gold_standard")
-async def gold_standard(url : str) -> GoldStandardOutput:
+def gold_standard(url : str) -> GoldStandardOutput:
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
@@ -146,6 +146,32 @@ async def gold_standard(url : str) -> GoldStandardOutput:
             html_text=correct_entry['html_text'],
             gold_text=correct_entry['gold_text']
         )
+    
+@app.get("/full_gold_standard")
+def full_gold_standard(domain : str) -> dict:
+    if domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
+    
+    filename = domain.replace('.', '_') + '_gs.json'
+    server_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(server_dir)
+    project_dir = os.path.dirname(backend_dir)
+
+    gs_data_dir = os.path.join(project_dir, "gs_data")
+    filepath  = os.path.join(gs_data_dir, filename)
+
+    with open(filepath, 'r', encoding='utf-8') as f:
+        gs_entries = json.load(f)
+        result = []
+        for entry in gs_entries:
+            result.append(GoldStandardOutput(
+                url=entry['url'],
+                domain=entry['domain'],
+                title=entry.get('title'),
+                html_text=entry['html_text'],
+                gold_text=entry['gold_text']
+            ))
+        return {"gold_standard": result}
 
 @app.post("/evaluate")
 def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
