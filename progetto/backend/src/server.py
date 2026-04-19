@@ -62,7 +62,7 @@ def get_parser_config(domain : str) -> ParserConfig:
                     ))
 
 @app.get("/parse")
-async def parse(url : str) -> ParserOutput:
+async def parse_from_url(url : str) -> ParserOutput:
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
@@ -109,7 +109,7 @@ async def parse(url : str) -> ParserOutput:
         )
 
 @app.post("/parse")
-async def parse(url : str, html_text: str) -> ParserOutput:
+async def parse_from_html(url : str, html_text: str) -> ParserOutput:
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
@@ -246,7 +246,7 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
             url = entry['url']
             gold_text = entry['gold_text']
 
-            parse_result = await parse(url)
+            parse_result = await parse_from_url(url)
             eval_result = evaluate(parse_result.parsed_text, gold_text = gold_text)
 
             total_precision += eval_result.token_level_eval.precision
