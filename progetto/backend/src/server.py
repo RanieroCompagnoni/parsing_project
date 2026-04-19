@@ -118,22 +118,33 @@ async def gold_standard(url : str) -> GoldStandardOutput:
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
-    browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS)
+    if domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
+    
+    filename = domain.replace('.', '_') + '_gs.json'
+    server_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(server_dir)
+    project_dir = os.path.dirname(backend_dir)
 
-    async with AsyncWebCrawler(config=browser_cfg) as crawler:
+    gs_data_dir = os.path.join(project_dir, "gs_data")
+    filepath  = os.path.join(gs_data_dir, filename)
 
-        result = await crawler.arun(
-            url = url,
-            config = crawler_cfg
-        )
-
-    return GoldStandardOutput(
-            url = url,
-            domain = domain,
-            title = result.metadata.get("title"),
-            html_text = result.html,
-            gold_text = ""
+    with open(filepath, 'r', encoding='utf-8') as f:
+        gs_entries = json.load(f)
+        correct_entry = None
+        for entry in gs_entries:
+            if entry['url'] == url:
+                correct_entry = entry
+                break
+        if correct_entry is None:
+            raise HTTPException(status_code=404,detail=f"Url Non Presente : {url}")
+        
+        return GoldStandardOutput(
+            url=correct_entry['url'],
+            domain=correct_entry['domain'],
+            title=correct_entry['title'],
+            html_text=correct_entry['html_text'],
+            gold_text=correct_entry['gold_text']
         )
 
 @app.post("/evaluate")
