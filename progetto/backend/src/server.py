@@ -93,7 +93,8 @@ async def parse(url : str) -> ParserOutput:
         if not result:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
-        parsed_text = result.markdown
+        parsed_text = result.markdown if result.markdown else ""
+        
         parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
         parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
@@ -173,6 +174,51 @@ def full_gold_standard(domain : str) -> dict:
             ))
         return {"gold_standard": result}
 
+@app.get("/full_gs_eval")
+async def full_gs_eval(domain : str) -> EvaluationOutput:
+    if domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
+    
+    filename = domain.replace('.', '_') + '_gs.json'
+    server_dir = os.path.dirname(os.path.abspath(__file__))
+    backend_dir = os.path.dirname(server_dir)
+    project_dir = os.path.dirname(backend_dir)
+
+    gs_data_dir = os.path.join(project_dir, "gs_data")
+    filepath  = os.path.join(gs_data_dir, filename)
+
+    with open(filepath, 'r', encoding='utf-8') as f:
+        gs_entries = json.load(f)
+
+        total_precision = 0
+        total_recall = 0
+        total_f1 = 0
+        count = 0
+
+        for entry in gs_entries:
+            url = entry['url']
+            gold_text = entry['gold_text']
+
+            parse_result = await parse(url)
+            eval_result = evaluate(parse_result.parsed_text, gold_text = gold_text)
+
+            total_precision += eval_result.token_level_eval.precision
+            total_recall += eval_result.token_level_eval.recall
+            total_f1 += eval_result.token_level_eval.f1
+            count += 1
+
+        avg_precision = total_precision / count
+        avg_recall = total_recall / count
+        avg_f1 = total_f1 / count
+
+        return EvaluationOutput(
+        token_level_eval=TokenLevelEval(
+            precision=avg_precision,
+            recall=avg_recall,
+            f1=avg_f1
+        )
+    ) 
+        
 @app.post("/evaluate")
 def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
     extracted_token = parsed_text.lower().split()
