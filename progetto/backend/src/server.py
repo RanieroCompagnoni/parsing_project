@@ -5,6 +5,8 @@ from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 import re, json, os
 from typing import List, Optional, Counter, Dict
+import mistune
+from bs4 import BeautifulSoup
 
 app = FastAPI(title="Parser")
 
@@ -272,9 +274,21 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
             f1=avg_f1
         )
     ) 
-        
+
+def remove_markdown(md: str) -> str:
+    html = mistune.html(md)
+    soup = BeautifulSoup(html, "html.parser")
+    for tag in soup.find_all(True):
+        tag.unwrap()
+    text = re.sub(r'[ \t]+', ' ', str(soup))
+    text = re.sub(r'\n+', '\n', text)
+    return text.strip()
+  
 @app.post("/evaluate")
 def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
+    
+    clean_parsed_text = remove_markdown(parsed_text)
+    
     extracted_token = parsed_text.lower().split()
 
     gs_token = gold_text.lower().split()
