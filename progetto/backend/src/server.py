@@ -133,7 +133,7 @@ async def parse_from_html(url : str, html_text: str) -> ParserOutput:
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
 
         result = await crawler.arun(
-            url = f"raw:{html_text}",
+            url = data_url,
             config = crawler_cfg
         )
 
