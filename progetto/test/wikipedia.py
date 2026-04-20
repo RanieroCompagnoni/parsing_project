@@ -46,7 +46,7 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days"
+    url_crawl = "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/"
 
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
     if "wikipedia.org" in url_crawl.strip('/'):
@@ -116,5 +116,7 @@ async def main():
             file.write(output)
         
         token_level_eval(output_token_eval, url_crawl)
+        print("CON OUTPUT NORMALE")
+        token_level_eval(output, url_crawl)
 
 asyncio.run(main())

@@ -55,10 +55,23 @@ def get_supported_domains():
 SUPPORTED_DOMAINS = get_supported_domains()
 
 def get_parser_config(domain : str) -> ParserConfig:
+    ex_selector = "td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
     parsers = {
         "en.wikipedia.org" :  ParserConfig(
-            target_elements = ["p,h2,h3"],
-            excluded_selector = "h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label"
+            target_elements = ["p,h1,h2,h3"],
+            excluded_selector = ex_selector
+        ),
+        "www.uefa.com" : ParserConfig(
+            target_elements=["p,h1,h2,h3,li"],
+            excluded_selector= ex_selector
+        ),
+        "www.discogs.com" : ParserConfig(
+            target_elements= ["tr, h1, header, li"],
+            excluded_selector=  ex_selector
+        ),
+        "variety.com" : ParserConfig(
+            target_elements= ["article"],
+            excluded_selector = ex_selector
         )
     }
 
