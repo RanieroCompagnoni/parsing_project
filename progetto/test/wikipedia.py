@@ -11,7 +11,10 @@ def token_level_eval(output: str, url : str) -> None:
         "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
         "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt",
         "https://variety.com/2025/music/news/go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492/" : "variety.com⁄2025⁄music⁄news⁄go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492.txt",
-        "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments" : "variety.com⁄2026⁄film⁄news⁄john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217⁄#article-comments.txt"
+        "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments" : "variety.com⁄2026⁄film⁄news⁄john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217⁄#article-comments.txt",
+        "https://www.discogs.com/artist/67435-Vanilla-Ice" : "discogs.com⁄artist⁄67435-Vanilla-Ice.txt",
+        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "discogs.com⁄release⁄37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days.txt"
+    
     }
     
     
@@ -43,13 +46,15 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments"
+    url_crawl = "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days"
 
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
     if "wikipedia.org" in url_crawl.strip('/'):
         target_e = ["p,h1,h2,h3"]
     elif "variety.com" in url_crawl.strip('/'):
         target_e = ["article"]
+    elif "discogs" in url_crawl.strip("/"):
+        target_e = ["tr, h1, header, li"]
     else:
         target_e = ["p,h1,h2,h3,li"]
     
@@ -62,8 +67,9 @@ async def main():
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
-                                   excluded_selector="h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
-                                   markdown_generator=md_generator)
+                                   excluded_selector="  td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
+                                   markdown_generator=md_generator,
+                                   )
     """
     manca la gestione delle liste <ul><li> (si perde un po' di info) ma 
     aggiungendo <ul> si prende anche molta altra roba che è difficile da rimuovere
@@ -94,6 +100,7 @@ async def main():
         output_token_eval = re.sub(r'\[\d+\]', '', output_token_eval)
         #pulizia ** non matchati
         output_token_eval = re.sub(r'\*\*', '', output_token_eval)
+        output_token_eval = re.sub(r'\|', '', output_token_eval)
         
         
         #pulisce il markdown finale
@@ -102,6 +109,7 @@ async def main():
         output = re.sub(r'_(.*?)_', r'\1', output)
         #pulizia ** non matchati
         output = re.sub(r'\*\*', '', output)
+        output = re.sub(r'\|', '', output)
         
         
         with open ("output.md", "w", encoding="utf-8") as file:
