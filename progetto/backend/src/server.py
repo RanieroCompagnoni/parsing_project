@@ -289,7 +289,7 @@ def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
     
     clean_parsed_text = remove_markdown(parsed_text)
     
-    extracted_token = parsed_text.lower().split()
+    extracted_token = clean_parsed_text.lower().split()
 
     gs_token = gold_text.lower().split()
 
