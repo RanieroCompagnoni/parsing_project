@@ -114,7 +114,7 @@ async def parse_from_url(url : str) -> ParserOutput:
             config = crawler_cfg
         )
 
-        if not result:
+        if not result.success or result.status_code == 404:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
         parsed_text = result.markdown if result.markdown else ""
@@ -124,7 +124,10 @@ async def parse_from_url(url : str) -> ParserOutput:
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
         #pulizia ** non matchati
         parsed_text = re.sub(r'\*\*', '', parsed_text)
+        #pulizia |
         parsed_text = re.sub(r'\|', '', parsed_text)
+        #pulizia numeri
+        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
 
         return ParserOutput(
             url = url,
@@ -166,7 +169,7 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
             config = crawler_cfg
         )
 
-        if not result:
+        if not result.success or result.status_code == 404:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
         parsed_text = result.markdown if result.markdown else ""
@@ -176,7 +179,10 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
         #pulizia ** non matchati
         parsed_text = re.sub(r'\*\*', '', parsed_text)
+        #pulizia |
         parsed_text = re.sub(r'\|', '', parsed_text)
+        #pulizia numeri
+        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
 
         return ParserOutput(
             url = url,

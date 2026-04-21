@@ -112,6 +112,9 @@ async def main():
         output = re.sub(r'\|', '', output)
         
         
+        output = re.sub(r'\[\d+\]', '', output)
+        
+        
         with open ("output.md", "w", encoding="utf-8") as file:
             file.write(output)
         
