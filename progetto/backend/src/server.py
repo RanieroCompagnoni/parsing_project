@@ -51,7 +51,7 @@ class EvaluationInput(BaseModel):
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
     file_path = os.path.join(project_dir, "domains.json")
     with open(file_path,"r") as f:
         data = json.load(f)
@@ -242,7 +242,7 @@ def full_gold_standard(domain : str) -> dict:
     filename = domain.replace('.', '_') + '_gs.json'
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
@@ -270,7 +270,7 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
     filename = domain.replace('.', '_') + '_gs.json'
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
-    project_dir = os.path.dirname(backend_dir)
+    project_dir = backend_dir
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
