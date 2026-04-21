@@ -114,10 +114,12 @@ async def parse_from_url(url : str) -> ParserOutput:
     
         parsed_text = result.markdown if result.markdown else ""
 
-        parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
         parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
+        #toglie simboli _ _ parole in corsivo
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
-        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+        #pulizia ** non matchati
+        parsed_text = re.sub(r'\*\*', '', parsed_text)
+        parsed_text = re.sub(r'\|', '', parsed_text)
 
         return ParserOutput(
             url = url,
@@ -164,10 +166,12 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
     
         parsed_text = result.markdown if result.markdown else ""
 
-        parsed_text = re.sub(r'^#+\s+', '', parsed_text, flags=re.MULTILINE)
         parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
+        #toglie simboli _ _ parole in corsivo
         parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
-        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+        #pulizia ** non matchati
+        parsed_text = re.sub(r'\*\*', '', parsed_text)
+        parsed_text = re.sub(r'\|', '', parsed_text)
 
         return ParserOutput(
             url = url,
