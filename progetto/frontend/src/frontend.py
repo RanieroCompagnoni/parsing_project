@@ -68,7 +68,7 @@ async def parse(request: Request, url: str = Form(...)): #quando l'utente invia 
             gs_response = requests.get(f"{BACKEND_URL}/gold_standard", params={"url": url})
             if gs_response.status_code==200:
                 gs_data = gs_response.json()
-                eval_response = requests.post(f"{BACKEND_URL}/evaluate", params={
+                eval_response = requests.post(f"{BACKEND_URL}/evaluate", json={
                     "parsed_text": parsed_output["parsed_text"],
                     "gold_text": gs_data["gold_text"]
                 })

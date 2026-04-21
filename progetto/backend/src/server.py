@@ -7,6 +7,7 @@ import re, json, os
 from typing import List, Optional, Counter, Dict
 import mistune
 from bs4 import BeautifulSoup
+import string
 
 app = FastAPI(title="Parser")
 
@@ -42,6 +43,10 @@ class GoldStandardOutput(BaseModel):
 class ParseHtmlInput(BaseModel):
     url: str
     html_text: str
+    
+class EvaluationInput(BaseModel):
+    parsed_text: str
+    gold_text: str
 
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
@@ -157,7 +162,7 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
 
         result = await crawler.arun(
-            url = data_url,
+            url = f"raw:{html_text}",
             config = crawler_cfg
         )
 
@@ -203,6 +208,8 @@ def gold_standard(url : str) -> GoldStandardOutput:
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
 
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
     with open(filepath, 'r', encoding='utf-8') as f:
         gs_entries = json.load(f)
         correct_entry = None
@@ -234,6 +241,8 @@ def full_gold_standard(domain : str) -> dict:
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
 
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
     with open(filepath, 'r', encoding='utf-8') as f:
         gs_entries = json.load(f)
         result = []
@@ -260,6 +269,8 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
 
+    if not os.path.exists(filepath):
+        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
     with open(filepath, 'r', encoding='utf-8') as f:
         gs_entries = json.load(f)
 
@@ -273,16 +284,17 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
             gold_text = entry['gold_text']
 
             parse_result = await parse_from_url(url)
-            eval_result = evaluate(parse_result.parsed_text, gold_text = gold_text)
+            eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
+            eval_result = evaluate(eval_input)
 
             total_precision += eval_result.token_level_eval.precision
             total_recall += eval_result.token_level_eval.recall
             total_f1 += eval_result.token_level_eval.f1
             count += 1
 
-        avg_precision = total_precision / count if count > 0 else 0
-        avg_recall = total_recall / count if count > 0 else 0
-        avg_f1 = total_f1 / count if count > 0 else 0
+        avg_precision = total_precision / count if count > 0 else 0.0
+        avg_recall = total_recall / count if count > 0 else 0.0
+        avg_f1 = total_f1 / count if count > 0 else 0.0
 
         return EvaluationOutput(
         token_level_eval=TokenLevelEval(
@@ -302,13 +314,16 @@ def remove_markdown(md: str) -> str:
     return text.strip()
   
 @app.post("/evaluate")
-def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
+def evaluate(payload: EvaluationInput) -> EvaluationOutput :
     
-    clean_parsed_text = remove_markdown(parsed_text)
+    clean_parsed_text = remove_markdown(payload.parsed_text)
+    clean_gold_text = remove_markdown(payload.gold_text)
+    
+    clean_parsed_text = clean_parsed_text.translate(str.maketrans('', '', string.punctuation))
+    clean_gold_text = clean_gold_text.translate(str.maketrans('', '', string.punctuation))
     
     extracted_token = clean_parsed_text.lower().split()
-
-    gs_token = gold_text.lower().split()
+    gs_token = clean_gold_text.lower().split()
 
     #dizionari con [token : conteggio_apparizioni_token]
     extracted_counter = Counter(extracted_token)
@@ -322,9 +337,9 @@ def evaluate(parsed_text : str, gold_text : str) -> EvaluationOutput :
     total_extracted = sum(extracted_counter.values())
     total_gs = sum(gs_counter.values())
     
-    precision = (correct /total_extracted) if total_extracted > 0 else 0
-    recall = (correct / total_gs) if total_gs > 0 else 0
-    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0
+    precision = (correct /total_extracted) if total_extracted > 0 else 0.0
+    recall = (correct / total_gs) if total_gs > 0 else 0.0
+    f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
 
     return EvaluationOutput(
         token_level_eval=TokenLevelEval(
