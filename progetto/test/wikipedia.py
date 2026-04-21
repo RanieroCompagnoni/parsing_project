@@ -13,7 +13,8 @@ def token_level_eval(output: str, url : str) -> None:
         "https://variety.com/2025/music/news/go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492/" : "variety.com⁄2025⁄music⁄news⁄go-gos-roxy-reunion-clem-burke-coachella-concert-review-1236366492.txt",
         "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments" : "variety.com⁄2026⁄film⁄news⁄john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217⁄#article-comments.txt",
         "https://www.discogs.com/artist/67435-Vanilla-Ice" : "discogs.com⁄artist⁄67435-Vanilla-Ice.txt",
-        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "discogs.com⁄release⁄37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days.txt"
+        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "discogs.com⁄release⁄37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days.txt",
+        "https://en.wikipedia.org/wiki/Sapienza_University_of_Rome" : "sapienza_gol_standard_wikipedia.txt"
     
     }
     
@@ -46,11 +47,11 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/"
+    url_crawl = "https://en.wikipedia.org/wiki/BabelNet"
 
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
-    if "wikipedia.org" in url_crawl.strip('/'):
-        target_e = ["p,h1,h2,h3"]
+    if "en.wikipedia.org" in url_crawl.strip('/'):
+        target_e = ["p,h1,h2,h3, th, td"]
     elif "variety.com" in url_crawl.strip('/'):
         target_e = ["article"]
     elif "discogs" in url_crawl.strip("/"):
@@ -63,11 +64,11 @@ async def main():
             "ignore_links" : True
         }
     )
-
+    
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
-                                   excluded_selector="  td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
+                                   excluded_selector=" table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
                                    markdown_generator=md_generator,
                                    )
     """
