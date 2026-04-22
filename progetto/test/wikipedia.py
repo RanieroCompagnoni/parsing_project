@@ -7,6 +7,7 @@ def token_level_eval(output: str, url : str) -> None:
     dic_url_text = {
         "https://en.wikipedia.org/wiki/BabelNet" : "en.wikipedia.org_wiki_BabelNet.txt",
         "https://en.wikipedia.org/wiki/Minerva" : "en.wikipedia.org_wiki_Minerva.txt",
+        "https://en.wikipedia.org/wiki/Python_(programming_language)" : "en.wikipedia.org_wiki_Python.txt" ,
         "https://it.uefa.com/news-media/news/02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe/" : "it.uefa.com⁄news-media⁄news⁄02a3-2028ff46d684-cdc3f3b9220c-1000--aperta-la-vendita-dei-biglietti-per-le-finali-delle-compe.txt",
         "https://www.uefa.com/uefachampionsleague/news/0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics/" : "www.uefa.com⁄uefachampionsleague⁄news⁄0252-0e98c715bb79-dea77f56e2bd-1000--champions-league-final-records-and-statistics.txt",
         "https://it.uefa.com/womenseuro/news/029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil/" : "it.uefa.com⁄womenseuro⁄news⁄029b-1e4ccc02eb28-6b03e7021e1c-1000--inghilterra-italia-2-1-dts-doppio-colpo-in-extremis-inghil.txt",
@@ -47,11 +48,11 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://en.wikipedia.org/wiki/BabelNet"
+    url_crawl = "https://en.wikipedia.org/wiki/Python_(programming_language)"
 
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
     if "en.wikipedia.org" in url_crawl.strip('/'):
-        target_e = ["p,h1,h2,h3, th, td"]
+        target_e = ["p,h1,h2,h3, th, td, li"]
     elif "variety.com" in url_crawl.strip('/'):
         target_e = ["article"]
     elif "discogs" in url_crawl.strip("/"):
@@ -68,7 +69,7 @@ async def main():
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
-                                   excluded_selector=" table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
+                                   excluded_selector="div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources, header,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
                                    markdown_generator=md_generator,
                                    )
     """
