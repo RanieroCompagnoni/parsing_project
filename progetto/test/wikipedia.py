@@ -15,7 +15,9 @@ def token_level_eval(output: str, url : str) -> None:
         "https://variety.com/2026/film/news/john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217/#article-comments" : "variety.com⁄2026⁄film⁄news⁄john-lithgow-jk-rowling-views-misrepresented-dumbledore-1236706217⁄#article-comments.txt",
         "https://www.discogs.com/artist/67435-Vanilla-Ice" : "discogs.com⁄artist⁄67435-Vanilla-Ice.txt",
         "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "discogs.com⁄release⁄37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days.txt",
-        "https://en.wikipedia.org/wiki/Sapienza_University_of_Rome" : "sapienza_gol_standard_wikipedia.txt"
+        "https://en.wikipedia.org/wiki/Sapienza_University_of_Rome" : "sapienza_gol_standard_wikipedia.txt",
+        "https://www.discogs.com/artist/45467-Pink-Floyd" : "pink_floid.txt",
+        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "john_frusciante.txt"
     
     }
     
@@ -48,7 +50,7 @@ def token_level_eval(output: str, url : str) -> None:
 
 async def main():
     #INSERISCI URL DA PARSARE
-    url_crawl = "https://en.wikipedia.org/wiki/Python_(programming_language)"
+    url_crawl = "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days"
 
     #PRENDE LE LISTE SOLO SE NON E' WIKIPEDIA
     if "en.wikipedia.org" in url_crawl.strip('/'):

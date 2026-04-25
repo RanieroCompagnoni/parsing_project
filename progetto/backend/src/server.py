@@ -60,7 +60,7 @@ def get_supported_domains():
 SUPPORTED_DOMAINS = get_supported_domains()
 
 def get_parser_config(domain : str) -> ParserConfig:
-    ex_selector = "table.releases_mxLkA, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
+    ex_selector = "table.releases_mxLkA,div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources, header,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
     parsers = {
         "en.wikipedia.org" :  ParserConfig(
             target_elements = ["p,h1,h2,h3, th, td"],
@@ -100,7 +100,7 @@ async def parse_from_url(url : str) -> ParserOutput:
             "ignore_links" : True
         }
     )
-
+    
     browser_cfg = BrowserConfig(headless=True)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                 target_elements=config.target_elements,
@@ -118,14 +118,6 @@ async def parse_from_url(url : str) -> ParserOutput:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
         parsed_text = result.markdown if result.markdown else ""
-
-        parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
-        #toglie simboli _ _ parole in corsivo
-        parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
-        #pulizia ** non matchati
-        parsed_text = re.sub(r'\*\*', '', parsed_text)
-        #pulizia |
-        parsed_text = re.sub(r'\|', '', parsed_text)
         #pulizia numeri
         parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
 
@@ -173,14 +165,6 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
             raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
         parsed_text = result.markdown if result.markdown else ""
-
-        parsed_text = re.sub(r'\*\*(.*?)\*\*', r'\1', parsed_text)
-        #toglie simboli _ _ parole in corsivo
-        parsed_text = re.sub(r'_(.*?)_', r'\1', parsed_text)
-        #pulizia ** non matchati
-        parsed_text = re.sub(r'\*\*', '', parsed_text)
-        #pulizia |
-        parsed_text = re.sub(r'\|', '', parsed_text)
         #pulizia numeri
         parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
 
