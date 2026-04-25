@@ -272,8 +272,10 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
         for entry in gs_entries:
             url = entry['url']
             gold_text = entry['gold_text']
+            html_text = entry['html_text']
 
-            parse_result = await parse_from_url(url)
+            parse_input= ParseHtmlInput(url=url, html_text=html_text)
+            parse_result = await parse_from_html(parse_input)
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
 
