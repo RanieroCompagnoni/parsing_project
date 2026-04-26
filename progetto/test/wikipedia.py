@@ -17,7 +17,8 @@ def token_level_eval(output: str, url : str) -> None:
         "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "discogs.com⁄release⁄37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days.txt",
         "https://en.wikipedia.org/wiki/Sapienza_University_of_Rome" : "sapienza_gol_standard_wikipedia.txt",
         "https://www.discogs.com/artist/45467-Pink-Floyd" : "pink_floid.txt",
-        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "john_frusciante.txt"
+        "https://www.discogs.com/release/37101258-John-Frusciante-To-Record-Only-Water-For-Ten-Days" : "john_frusciante.txt",
+        "https://www.discogs.com/it/artist/1357693-Bruno-Mars" : "bruno_mars.txt"
     
     }
     
@@ -58,7 +59,7 @@ async def main():
     elif "variety.com" in url_crawl.strip('/'):
         target_e = ["article"]
     elif "discogs" in url_crawl.strip("/"):
-        target_e = ["tr, h1, header, li"]
+        target_e = ["tr, h1, li"]
     else:
         target_e = ["p,h1,h2,h3,li"]
     
@@ -71,7 +72,7 @@ async def main():
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
-                                   excluded_selector="div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources, header,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
+                                   excluded_selector="table.releases_mxLkA,div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources, ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle",
                                    markdown_generator=md_generator,
                                    )
     """
