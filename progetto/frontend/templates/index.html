@@ -47,15 +47,15 @@
 
         <h3>Test Parser:</h3>
         <form method="post" action="/parse">
-            <label for="url">Inserire URL:</label><br>
-            <input type="url" id="url" name="url" list="gs-urls" required style="width: 80%; padding: 8px; margin-top: 5px;"><br><br>
+            <label for="url" style: "font-weight: bold;">Inserire URL:</label><br>
+            <input type="url" id="url" name="url" list="gs-urls" placeholder="Clicca qui per i link con Gold Standard oppure incollane uno nuovo..." required style="width: 80%; padding: 8px; margin-top: 8px;"><br><br>
             <datalist id="gs-urls">
                 {% for gs in gs_urls %}
                     <option value="{{ gs }}">
                 {% endfor %}
             </datalist>
             <br><br>
-            <button type="submit" style="padding: 8px 15px;">Parsa URL</button>
+            <button type="submit" style="padding: 8px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Parsa URL</button>
         </form>
 
         {% if error_message %}
@@ -90,8 +90,8 @@
                 {% endif %}
             </div>
 
-            <h3 style="margin-top: 30px;">HTML grezzo (anteprima)</h3>
-            <textarea style="width: 100%; height: 200px; padding: 10px; background-color: #f8f9fa border: 1px solid #ced4da; border-radius: 4px;" readonly>{{ parsed_output.html_text[:1000] }}...</textarea>
+            <h3 style="margin-top: 30px;">Testo HTML</h3>
+            <textarea style="width: 100%; height: 300px; padding: 10px; background-color: #f8f9fa; border: 1px solid #ced4da; border-radius: 4px; resize:vertical; font-family:monospace;" readonly>{{ parsed_output.html_text}}...</textarea>
 
         {% endif %}
     </div>
