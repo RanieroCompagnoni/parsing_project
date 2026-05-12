@@ -1,4 +1,26 @@
 services:
+
+  db:
+    image: mariadb:10.11 # Usa l'immagine ufficiale di MariaDB
+    container_name: database
+    environment:
+      MARIADB_ROOT_PASSWORD: my_root_password
+      MARIADB_USER: my_username
+      MARIADB_PASSWORD: my_password
+      MARIADB_DATABASE: my_database
+    ports:
+      - "3306:3306"
+    volumes:
+      - mariadb_data:/var/lib/mysql # Monta un volume per la persistenza dei dati
+    
+  llm_judge:
+    image: ollama/ollama
+    container_name: llm_judge
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama # Monta un volume per la persistenza dei dati di Ollama
+
   backend:
     build: ./backend
     container_name: backend
@@ -7,6 +29,12 @@ services:
     volumes:
       - ./domains.json:/app/domains.json # Monta la lista dei domini e il Gold Standard
       - ./gs_data:/app/gs_data
+    environment:
+      - DATABASE_URL=mysql+pymysql://my_username:my_password@db:3306/my_database # Configura la connessione al database
+      - LLM_JUDGE_URL=http://llm_judge:11434 # Configura l'URL del servizio LLM Judge
+    depends_on:
+      - db
+      - llm_judge
       
   frontend:
     build: ./frontend
@@ -15,3 +43,7 @@ services:
       - "8004:8000" # Mappa la porta esterna 8004 alla porta interna 8000 del container
     depends_on:
       - backend # Assicura che il backend sia avviato prima del frontend
+
+volumes:
+  mariadb_data: # Volume per i dati di MariaDB
+  ollama_data: # Volume per i dati di Ollama

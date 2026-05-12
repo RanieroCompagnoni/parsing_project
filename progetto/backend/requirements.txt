@@ -4,3 +4,7 @@ pydantic
 crawl4ai
 mistune
 beautifulsoup4
+sqlalchemy
+pymysql
+cryptography
+ollama
