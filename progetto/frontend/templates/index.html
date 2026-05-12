@@ -1,100 +1,68 @@
-<!DOCTYPE html>
-<html lang="it">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Web UI</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            margin: 40px;
-            background-color: #f4f4f9;
-        }
-        .container {
-            background: white;
-            padding: 20px;
-            border-radius: 8px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.1);
-        }
-        .result-box {
-            background: #eee;
-            padding: 15px;
-            margin-top: 20px;
-            border-radius: 5px;
-            white-space: pre-wrap;
-            height: 400px;
-            overflow-y: auto;
-        }
-        .error {
-            color: red;
-            font-weight: bold;
-        }
-    </style>
-</head>
-<body>
-    <div class="container">
-        <h1>Web UI</h1>
-        <h3>Domini supportati:</h3>
-        <ul>
-            {% for domain in domains %}
-                <li>{{ domain }}</li>
-            {%else%}
-                <li class="error">Nessun dominio supportato</li>
-            {% endfor %}
-        </ul>
+{% extends "base.html" %}
 
-        <hr>
+{% block content %}
+<div class="home-container">
+    <header class="text-center mb-4">
+        <h1 style="color: #333; font-weight: bold;">Pipeline di Estrazione ed Analisi Web</h1>
+    </header>
 
-        <h3>Test Parser:</h3>
-        <form method="post" action="/parse">
-            <label for="url" style: "font-weight: bold;">Inserire URL:</label><br>
-            <input type="url" id="url" name="url" list="gs-urls" placeholder="Clicca qui per i link con Gold Standard oppure incollane uno nuovo..." required style="width: 80%; padding: 8px; margin-top: 8px;"><br><br>
-            <datalist id="gs-urls">
-                {% for gs in gs_urls %}
-                    <option value="{{ gs }}">
-                {% endfor %}
-            </datalist>
-            <br><br>
-            <button type="submit" style="padding: 8px 15px; background-color: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">Parsa URL</button>
-        </form>
-
-        {% if error_message %}
-            <p class="error">Errore:{{ error_message }}</p>
-        {% endif %}
-
-        {% if parsed_output %}
-            <hr style="margin: 30px;">
-            <h2>Risultati per: <a href="{{ parsed_output.url }}" target="_blank" style="font-size: 18px;">{{ parsed_output.url }}</a></h2>
-
-            {% if metrics %}
-            <div style="background: #dff0d8; padding: 15px; border-radius: 5px; margin-top: 20px; border-left: 5px solid #28a745;">
-                <h3 style="margin-top: 0;">Valutazione Quantitativa (vs Gold Standard)</h3>
-                <p style="margin-bottom:0; font-size: 16px;">
-                    <strong>Precisione:</strong> {{ metrics.precision | round(4) }} &nbsp;|&nbsp;<br>
-                    <strong>Recall:</strong> {{ metrics.recall | round(4) }} &nbsp;|&nbsp;<br>
-                    <strong>F1-Score:</strong> {{ metrics.f1 | round(4) }}
-                </p>
-            </div>
-            {% endif %}
-            <div style="display: flex; gap: 20px;">
-                <div style="flex: 1;">
-                    <h3>Output Parsato</h3>
-                    <div class="result-box">{{ parsed_output.parsed_text }}</div>
-                </div>
-
-                {% if gs_data %}
-                <div style="flex: 1;">
-                    <h3>Gold Standard</h3>
-                    <div class="result-box" style="background-color: #f0f8ff; border: 1px solid #cce5ff;">{{ gs_data.gold_text }}</div>
-                </div>
-                {% endif %}
-            </div>
-
-            <h3 style="margin-top: 30px;">Testo HTML</h3>
-            <textarea style="width: 100%; height: 300px; padding: 10px; background-color: #f8f9fa; border: 1px solid #ced4da; border-radius: 4px; resize:vertical; font-family:monospace;" readonly>{{ parsed_output.html_text}}...</textarea>
-
-        {% endif %}
+    <div class="main-nav-cards">
+        <a href="/tester" class="big-nav-card">
+            <i class="bi bi-file-earmark-code"></i>
+            <h3>Parser & Evaluation</h3>
+        </a>
+        <a href="/gold-standard" class="big-nav-card">
+            <i class="bi bi-database"></i>
+            <h3>Gold Standard</h3>
+        </a>
+        <a href="/stats" class="big-nav-card">
+            <i class="bi bi-bar-chart-line"></i>
+            <h3>Statistiche</h3>
+        </a>
     </div>
-    
-</body>
-</html>
+
+    <div class="dashboard-grid">
+        
+        <div class="card info-card">
+            <h3><i class="bi bi-people"></i> Gruppo di Lavoro</h3>
+            <ul class="list-unstyled">
+                <li><strong>Raniero Compagnoni</strong> - 1985039</li>
+                <li><strong>Giuseppe Pasquariello</strong> - 2115846</li>
+                <li><strong>Giuseppe Plaitano</strong> - 2132583</li>
+                </ul>
+        </div>
+
+        <div class="card status-card">
+            <h3><i class="bi bi-cpu"></i> Stato del Sistema</h3>
+            <div class="status-list">
+                <div class="status-item">
+                    <span>Backend API:</span>
+                    <span class="status-indicator {{ 'status-online' if status.backend else 'status-offline' }}"></span>
+                    <small>{{ 'Online' if status.backend else 'Offline' }}</small>
+                </div>
+                <div class="status-item">
+                    <span>Database (MariaDB):</span>
+                    <span class="status-indicator {{ 'status-online' if status.db else 'status-offline' }}"></span>
+                    <small>{{ 'Connesso' if status.db else 'Errore' }}</small>
+                </div>
+                <div class="status-item">
+                    <span>LLM Judge (Ollama):</span>
+                    <span class="status-indicator {{ 'status-online' if status.ollama else 'status-offline' }}"></span>
+                    <small>{{ 'Pronto' if status.ollama else 'Non Raggiungibile' }}</small>
+                </div>
+            </div>
+        </div>
+
+        <div class="card domains-card" style="grid-column: 1 / -1;">
+            <h3><i class="bi bi-globe"></i> Domini Supportati</h3>
+            <div class="domain-tags">
+                {% for domain in supported_domains %}
+                    <span class="domain-tag"><i class="bi bi-globe2" style="margin-right: 5px;"></i> {{ domain }}</span>
+                {% else %}
+                    <p class="text-muted">Nessun dominio configurato nel backend.</p>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="tester-container mt-4">
+    
+    <div class="tester-input-section mb-4">
+        <form action="/tester" method="post">
+            <div class="row mb-4 align-items-center">
+                
+                <div class="col-md-8">
+                    <label class="form-label fw-bold">URL di test</label>
+                    <input type="url" name="url" class="form-control form-control-lg url-input" placeholder="https://it.wikipedia.org/wiki/..." value="{{ url | default('') }}" required>
+                </div>
+                
+                <div class="col-md-4">
+                    <label class="form-label fw-bold">Modalità</label>
+                    <div class="mode-toggle-container">
+                        <div class="mode-option">
+                            <input type="radio" class="btn-check" name="mode" id="mode-live" value="live" autocomplete="off" checked>
+                            <label class="btn mode-btn" for="mode-live">Live</label>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Scarica la pagina in<br>tempo reale dal web</small>
+                        </div>
+                        <div class="mode-option">
+                            <input type="radio" class="btn-check" name="mode" id="mode-local" value="local" autocomplete="off">
+                            <label class="btn mode-btn" for="mode-local">Local</label>
+                            <small class="text-muted d-block mt-1" style="font-size: 0.75rem;">Usa HTML già salvato<br>nel database</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-sapienza w-100 py-3 fs-5 rounded-3">
+                <i class="bi bi-play-fill me-2"></i>Esegui parsing e valutazione
+            </button>
+        </form>
+    </div>
+
+    {% if parsed_output %}
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <h5 class="fw-bold mb-3">Input HTML</h5>
+            <div class="card result-card shadow-sm">
+                <div class="card-body p-0">
+                    <pre class="m-0 p-3 code-scroll"><code>{{ parsed_output.html_raw }}</code></pre>
+                </div>
+            </div>
+        </div>
+        
+        <div class="col-md-6">
+            <h5 class="fw-bold mb-3">Output parsed</h5>
+            <div class="card result-card shadow-sm">
+                <div class="card-body p-0">
+                    <pre class="m-0 p-3 code-scroll"><code>{{ parsed_output.parsed_text }}</code></pre>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if gs_data and metrics and llm_judge %}
+    <div class="evaluation-section">
+        <h5 class="fw-bold mb-3">Gold text</h5>
+        <div class="card result-card shadow-sm mb-4">
+            <div class="card-body p-3 code-scroll" style="height: 200px;">
+                {{ gs_data.gold_text }}
+            </div>
+        </div>
+
+        <div class="row g-3 text-center align-items-stretch">
+            
+            <div class="col">
+                <div class="card metric-box shadow-sm h-100 justify-content-center">
+                    <div class="text-muted mb-2">Precision</div>
+                    <div class="metric-value">{{ "%.2f"|format(metrics.precision) }}</div>
+                </div>
+            </div>
+            
+            <div class="col">
+                <div class="card metric-box shadow-sm h-100 justify-content-center">
+                    <div class="text-muted mb-2">Recall</div>
+                    <div class="metric-value">{{ "%.2f"|format(metrics.recall) }}</div>
+                </div>
+            </div>
+            
+            <div class="col">
+                <div class="card metric-box shadow-sm h-100 justify-content-center">
+                    <div class="text-muted mb-2">F1</div>
+                    <div class="metric-value">{{ "%.2f"|format(metrics.f1) }}</div>
+                </div>
+            </div>
+            
+            <div class="col">
+                <div class="card metric-box shadow-sm h-100 justify-content-center align-items-center">
+                    <div class="text-muted mb-2">LLM Judge</div>
+                    <div class="score-circle-small">
+                        <span class="score-num-small">{{ llm_judge.score }}</span>
+                        <span class="score-max-small">/5</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="card metric-box shadow-sm h-100 text-start p-3">
+                    <div class="fw-bold mb-2">Giudizio complessivo</div>
+                    <div class="small text-muted">{{ llm_judge.feedback }}</div>
+                </div>
+            </div>
+
+        </div> </div> {% endif %} {% endif %} </div> {% endblock %}
