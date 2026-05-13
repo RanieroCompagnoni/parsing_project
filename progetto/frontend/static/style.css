@@ -237,3 +237,56 @@
 .text-sapienza {
     color: #822433 !important;
 }
+
+.bg-sapienza-light {
+    background-color: rgba(130, 36, 51, 0.05);
+    border-bottom: 1px solid rgba(130, 36, 51, 0.1);
+}
+
+.text-sapienza {
+    color: #822433 !important;
+}
+
+.table td {
+    vertical-align: middle;
+    font-size: 0.85rem;
+}
+
+textarea.form-control:focus {
+    box-shadow: none;
+    background-color: #fcfdfc;
+}
+
+.rounded-pill {
+    border-radius: 50px !important;
+}
+
+.bg-sapienza {
+    background-color: #822433 !important;
+    color: #ffffff !important;
+}
+
+.stat-summary-card {
+    border-left: 5px solid #822433 !important;
+    transition: all 0.3s ease;
+}
+
+.stat-summary-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 20px rgba(0,0,0,0.1) !important;
+}
+
+.table th {
+    font-size: 0.85rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.table td {
+    padding: 15px 10px;
+    vertical-align: middle;
+}
+
+.progress-bar {
+    transition: width 1s ease-in-out;
+}

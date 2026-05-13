@@ -110,23 +110,69 @@ async def tester_post(request: Request, url: str = Form(...), mode: str = Form(.
             "url": url
         }
     )
-    
+    #MOMENTANEO
 @app.get("/gold-standard", response_class=HTMLResponse)
-async def gold_standard_page(request: Request):
+async def gold_standard_get(request: Request):
+    try:
+        response = requests.get(f"{BACKEND_URL}/domains")
+        domains = response.json().get("domains", [])
+    except:
+        domains = ["wikipedia.org", "ilpost.it"]
+    mock_gs_urls = [
+        "https://it.wikipedia.org/wiki/Intelligenza_artificiale",
+        "https://it.wikipedia.org/wiki/Apprendimento_automatico",
+        "https://it.wikipedia.org/wiki/Reti_neurali_artificiali"
+    ]
+
     return templates.TemplateResponse(
         request=request,
         name="gold_standard.html",
         context={
-            "error_message": "Questa pagina deve ancora essere costruita!"
+            "domains": domains,
+            "gs_urls": mock_gs_urls,
+            "downloaded_html": None
         }
     )
 
+@app.post("/gold-standard/fetch", response_class=HTMLResponse)
+async def gold_standard_fetch(request: Request, url: str = Form(...), domain: str = Form(...)):
+    mock_html = f"<!DOCTYPE html>\n<html>\n<body>\n<h1>Contenuto di {url}</h1>\n<p>Esempio di testo scaricato per il dominio {domain}...</p>\n</body>\n</html>"
+    domains = ["wikipedia.org", "ilpost.it"]
+    mock_gs_urls = ["https://it.wikipedia.org/wiki/Intelligenza_artificiale"]
+
+    return templates.TemplateResponse(
+        request=request,
+        name="gold_standard.html",
+        context={
+            "domains": domains,
+            "gs_urls": mock_gs_urls,
+            "url": url,
+            "selected_domain": domain,
+            "downloaded_html": mock_html
+        }
+    )
+#MOMENTANEO
 @app.get("/stats", response_class=HTMLResponse)
-async def stats_page(request: Request):
+async def stats_get(request: Request):
+    mock_stats = [
+        {"domain": "it.wikipedia.org", "count_web": 50, "count_gs": 45, "f1_avg": 0.92, "precision_avg": 0.94, "recall_avg": 0.90, "score_avg": 4.8},
+        {"domain": "reddit.com", "count_web": 40, "count_gs": 28, "f1_avg": 0.75, "precision_avg": 0.80, "recall_avg": 0.71, "score_avg": 3.2},
+        {"domain": "stackoverflow.com", "count_web": 35, "count_gs": 32, "f1_avg": 0.88, "precision_avg": 0.90, "recall_avg": 0.86, "score_avg": 4.5},
+        {"domain": "arxiv.org", "count_web": 20, "count_gs": 15, "f1_avg": 0.94, "precision_avg": 0.95, "recall_avg": 0.93, "score_avg": 4.9},
+    ]
+
+    global_stats = {
+        "total_web": sum(s["count_web"] for s in mock_stats),
+        "total_gs": sum(s["count_gs"] for s in mock_stats),
+        "avg_f1": sum(s["f1_avg"] for s in mock_stats) / len(mock_stats),
+        "total_domains": len(mock_stats)
+    }
+
     return templates.TemplateResponse(
         request=request,
         name="stats.html",
         context={
-            "error_message": "Questa pagina deve ancora essere costruita!"
+            "stats": mock_stats,
+            "global": global_stats
         }
     )

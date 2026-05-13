@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="stats-container mt-4">
+    <header class="mb-5">
+        <h1><i class="bi bi-bar-chart-line-fill"></i> Statistiche Aggregate</h1>
+        <p class="text-muted">Analisi delle prestazioni globali della pipeline di estrazione.</p>
+    </header>
+
+    <div class="row g-4 mb-5">
+        <div class="col-md-4">
+            <div class="card stat-summary-card shadow-sm border-0 text-center p-4">
+                <div class="display-5 fw-bold text-sapienza">{{ global.total_gs }} <span class="text-muted fs-4">/ {{ global.total_web }}</span></div>
+                <div class="text-muted text-uppercase small fw-bold">Risorse: Gold vs Raw</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-summary-card shadow-sm border-0 text-center p-4">
+                <div class="display-5 fw-bold text-success">{{ "%.2f"|format(global.avg_f1) }}</div>
+                <div class="text-muted text-uppercase small fw-bold">F1-Score Medio Globale</div>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="card stat-summary-card shadow-sm border-0 text-center p-4">
+                <div class="display-5 fw-bold text-dark">{{ global.total_domains }}</div>
+                <div class="text-muted text-uppercase small fw-bold">Domini Monitorati</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-5">
+        <div class="card-header bg-sapienza text-white py-3">
+            <span class="fw-bold"><i class="bi bi-trophy me-2"></i>Performance F1 per Dominio</span>
+        </div>
+        <div class="card-body p-4">
+            {% for s in stats %}
+            <div class="mb-4">
+                <div class="d-flex justify-content-between mb-1">
+                    <span class="fw-bold">{{ s.domain }}</span>
+                    <span class="fw-bold text-sapienza">{{ (s.f1_avg * 100)|int }}%</span>
+                </div>
+                <div class="progress" style="height: 25px; border-radius: 5px;">
+                    <div class="progress-bar" role="progressbar" 
+                         style="width: {{ s.f1_avg * 100 }}%; background-color: #822433;" 
+                         aria-valuenow="{{ s.f1_avg * 100 }}" aria-valuemin="0" aria-valuemax="100">
+                    </div>
+                </div>
+                <small class="text-muted">Basato su {{ s.count_gs }} campioni Gold</small>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-header bg-dark text-white py-3">
+            <span class="fw-bold"><i class="bi bi-table me-2"></i>Dettaglio Metriche Medie</span>
+        </div>
+        <div class="card-body p-0">
+            <table class="table table-hover m-0 text-center">
+                <thead class="table-light">
+                    <tr>
+                        <th class="text-start ps-4">Dominio</th>
+                        <th>Entry HTML (Raw)</th>
+                        <th>Entry Gold Std</th>
+                        <th>Precision</th>
+                        <th>Recall</th>
+                        <th>F1-Score</th>
+                        <th>LLM Score (1-5)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for s in stats %}
+                    <tr>
+                        <td class="text-start ps-4 fw-bold">{{ s.domain }}</td>
+                        <td><span class="badge bg-secondary rounded-pill px-3">{{ s.count_web }}</span></td>
+                        <td><span class="badge bg-success rounded-pill px-3">{{ s.count_gs }}</span></td>
+                        <td>{{ "%.3f"|format(s.precision_avg) }}</td>
+                        <td>{{ "%.3f"|format(s.recall_avg) }}</td>
+                        <td class="fw-bold text-sapienza">{{ "%.3f"|format(s.f1_avg) }}</td>
+                        <td>
+                            <span class="badge {% if s.score_avg >= 4 %}bg-success{% elif s.score_avg >= 3 %}bg-warning text-dark{% else %}bg-danger{% endif %} rounded-pill px-3">
+                                {{ s.score_avg }} / 5
+                            </span>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+{% endblock %}

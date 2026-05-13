@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="gs-container mt-4">
+    
+    <div class="card shadow-sm p-4 mb-4 border-0">
+        <form action="/gold-standard/fetch" method="post" class="row g-3 align-items-end">
+            <div class="col-md-4">
+                <label class="form-label fw-bold">Dominio supportato</label>
+                <select name="domain" class="form-select">
+                    {% for d in domains %}
+                    <option value="{{ d }}" {% if d == selected_domain %}selected{% endif %}>{{ d }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label fw-bold">URL</label>
+                <input type="url" name="url" class="form-control" placeholder="https://..." value="{{ url | default('') }}" required>
+            </div>
+            <div class="col-md-2">
+                <button type="submit" class="btn btn-sapienza w-100 py-2 fw-bold">Carica HTML</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-8">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-header bg-sapienza text-white d-flex justify-content-between align-items-center py-3">
+                    <span class="fw-bold"><i class="bi bi-code-slash me-2"></i>HTML scaricato</span>
+                    <button id="copyBtn" class="btn btn-sm btn-outline-light" onclick="copyHTML()"><i class="bi bi-clipboard"></i> Copia HTML</button>                </div>
+                <div class="card-body p-0">
+                    <pre class="m-0 p-3 code-scroll bg-light" id="htmlViewer"><code>{{ downloaded_html if downloaded_html else 'Nessun HTML caricato. Inserisci un URL e clicca su Carica.' }}</code></pre>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card h-100 shadow-sm border-0">
+                <div class="card-header bg-sapienza-light py-3">
+                    <span class="fw-bold text-sapienza">URL presenti nel GS</span>
+                </div>
+                <div class="card-body p-0">
+                    <table class="table table-hover m-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th>URL</th>
+                                <th class="text-center">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for gs_url in gs_urls %}
+                            <tr>
+                                <td class="small text-truncate" style="max-width: 150px;">{{ gs_url }}</td>
+                                <td class="text-center">
+                                    <button class="btn btn-outline-danger btn-sm border-0"><i class="bi bi-trash"></i></button>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    <div class="p-2 border-top bg-light small text-muted">
+                        {{ gs_urls|length }} risultati trovati
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-header bg-success text-white py-3">
+            <span class="fw-bold"><i class="bi bi-pencil-square me-2"></i>Gold text</span>
+        </div>
+        <div class="card-body p-0">
+            <textarea name="gold_text" class="form-control border-0 p-3" rows="8" placeholder="Incolla qui il testo pulito estratto manualmente dalla pagina..."></textarea>
+        </div>
+    </div>
+
+    <div class="text-center mb-5">
+        <button type="button" class="btn btn-sapienza px-5 py-3 fs-5 shadow rounded-pill">
+            <i class="bi bi-cloud-arrow-up-fill me-2"></i>Salva nel database
+        </button>
+    </div>
+</div>
+
+<script>
+    function copyHTML() {
+        const text = document.getElementById('htmlViewer').innerText;
+        
+        navigator.clipboard.writeText(text).then(() => {
+            const btn = document.getElementById('copyBtn');
+            const originalHTML = btn.innerHTML;
+            
+            btn.innerHTML = '<i class="bi bi-check-lg"></i> Copiato!';
+            btn.classList.remove('btn-outline-light');
+            btn.classList.add('btn-success', 'border-0');
+            
+            setTimeout(() => {
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('btn-success', 'border-0');
+                btn.classList.add('btn-outline-light');
+            }, 2000);
+            
+        }).catch(err => {
+            console.error('Errore durante la copia negli appunti: ', err);
+            alert('Impossibile copiare il testo in automatico.');
+        });
+    }
+</script>
+{% endblock %}
