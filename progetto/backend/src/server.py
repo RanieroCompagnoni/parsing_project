@@ -53,6 +53,7 @@ def get_supported_domains():
     backend_dir = os.path.dirname(server_dir)
     project_dir = backend_dir
     file_path = os.path.join(project_dir, "domains.json")
+    print(file_path)
     with open(file_path,"r") as f:
         data = json.load(f)
         return set(data.get("domains",[]))
@@ -231,7 +232,7 @@ def full_gold_standard(domain : str) -> dict:
 
     gs_data_dir = os.path.join(project_dir, "gs_data")
     filepath  = os.path.join(gs_data_dir, filename)
-
+    print(filepath)
     if not os.path.exists(filepath):
         raise HTTPException(status_code=404,detail="Gold Standard non trovato")
     with open(filepath, 'r', encoding='utf-8') as f:
