@@ -1,5 +1,5 @@
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError, Field
 from urllib.parse import urlparse
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
@@ -8,6 +8,7 @@ from typing import List, Optional, Counter, Dict
 import mistune
 from bs4 import BeautifulSoup
 import string
+from ollama import chat
 
 app = FastAPI(title="Parser")
 
@@ -16,6 +17,19 @@ class ParserOutput(BaseModel):
     domain : str
     title : Optional[str] = None
     html_text : str
+    parsed_text : str
+
+class Valutazione(BaseModel):
+    score : float = Field(ge=1, le=5, description="Punteggio da 1 a 5, anche in decimi")
+    feedback : str = Field(description="breve descrizione della qualità del parser")
+
+class llmOutput(BaseModel):
+    model_name : str
+    judge_score : int
+    judge_feedback : str
+    
+class EvaluateJudge(BaseModel):
+    gold_text : str
     parsed_text : str
 
 class ParserConfig(BaseModel):
@@ -343,6 +357,97 @@ def evaluate(payload: EvaluationInput) -> EvaluationOutput :
         )
     )
 
+@app.post("/evaluate_judge")
+async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
+    model = 'qwen3:4b'
+    parsed_text = data.parsed_text
+    gold_text = data.gold_text
+    output_rules = """
+    {
+        score : <da 1 a 5 anche in decimi>,
+        feedback : <breve descrizione della qualità del parser>
+    }
+    """
+    prompt1 = f""" Devi fare una valutazione su questi 2 testi, analizzando la precisione del mio parser che ha generato in output il parsed_text e confrontarlo con il gold_standard (ovvero il testo atteso).
+
+    <parsed_text>
+    {parsed_text}
+    </parsed_text>
+
+    <gold_standard>
+    {gold_text}
+    </gold_standard>
+    """
+
+    system_prompt = f""" Sei un valutatore esperto di parser web. Il tuo compito è confrontare un parsed_text (output del parser) con un gold_standard (testo atteso) e assegnare uno score di qualità.
+    Rispondi sempre in italiano e la tua risposta deve avere questa struttura:
+    {output_rules}
+
+    IMPORTANTE:
+    -Quando pensi di aver trovato una differenza ricontrollala, per evitare qualunque allucinazione in modo da segnalare solo differenze reali.
+    -Valuta SOLO il contenuto informativo, NON la formattazione.
+    """
+    
+    #print("SYSTEM PROMPT :" + system_prompt)
+    #print("PROMPT : " + prompt1)
+    
+    response = chat(
+        model= model,
+        messages=[{'role' : 'system', 'content' : system_prompt},{'role': 'user', 'content': prompt1 }],
+        format=Valutazione.model_json_schema(),
+        think=False,
+        keep_alive=0,
+        options={
+        'temperature': 0.7,
+        'top_p': 0.8,
+        'top_k': 20,
+        'min_p': 0,
+        'num_ctx' : 64000,
+        'presence_penalty': 1.5,
+        }
+    )
+
+    ##OUTPUT 
+    try:
+        print(f"DEBUG - lunghezza risposta: {len(response.message.content)}")
+        #print(f"DEBUG - risposta grezza: {response.message.content[:500]}")
+        
+        output = Valutazione.model_validate_json(response.message.content)
+        
+    except ValidationError as e:
+        print("ERRORE NELLA  VALIDAZIONE")
+        
+        print(f"ERRORE - Token in input: {response['prompt_eval_count']} ")
+        print(f"ERRORE - Token in output: {response['eval_count']}  ")
+        print(f"ERRORE - Totale: {response['prompt_eval_count'] + response['eval_count']} ")
+        
+        print(f"DEBUG - token in input : {response['prompt_eval_count']}  -- token in output {response['eval_count']} -- totale {response['prompt_eval_count'] + response['eval_count']}")
+        return 
+    
+    print(f"SCORE :   {output.score} ")
+    print(f"FEEDBACK :    {output.feedback} ")
+    
+    #DATI TOKEN 
+    print(f"Token in input: {response['prompt_eval_count']} ")
+    print(f"Token in output: {response['eval_count']}  ")
+    print(f"Totale: {response['prompt_eval_count'] + response['eval_count']} ")
+    
+    return llmOutput(
+        model_name=model,
+        judge_score=output.score,
+        judge_feedback=output.feedback
+    )
+    
+    """
+    print(f"SCORE :   {output.score} ")
+    print(f"FEEDBACK :    {output.feedback} ")
+    
+    #DATI TOKEN 
+    print(f"Token in input: {response['prompt_eval_count']} ")
+    print(f"Token in output: {response['eval_count']}  ")
+    print(f"Totale: {response['prompt_eval_count'] + response['eval_count']} ")
+    """
+    
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)

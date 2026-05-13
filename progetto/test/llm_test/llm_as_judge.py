@@ -12,6 +12,7 @@ with open("output.md", "r", encoding="utf-8") as f:
     parsed_text = f.read()
 
 file_output = open('output_modelli.txt', "w")
+compare = open('parsed_gold.txt', "w")
 #SETTING OTTIMALI PER OGNI MODELLO
 settaggi = {
     'ministral-3:3b': {
@@ -129,7 +130,7 @@ def ollama_chat(modello, parsed_text, gold_standard):
 
 def server_test():
     #CHIEDO I DOMINI
-    url = "http://127.0.0.1:8000/domains"
+    url = "http://localhost:8003/domains"
     response = requests.get(url)
 
 
@@ -141,7 +142,7 @@ def server_test():
     
     for dominio in domain['domains']:
         #CHIEDO GS PER DOMINIO
-        url = f"http://127.0.0.1:8000/full_gold_standard"
+        url = f"http://localhost:8003/full_gold_standard"
         print(url)
         response = requests.get(url, params={'domain' : {dominio}})
         data = response.json()
@@ -149,7 +150,7 @@ def server_test():
             print(gold['url'])
             
             ##RICHIESTA PARSED_TEXT
-            url = "http://127.0.0.1:8000/parse"
+            url = "http://localhost:8003/parse"
             params = {
                     'url' : gold['url'],
                     'html_text' : gold['html_text'],
@@ -166,15 +167,15 @@ def server_test():
             print(f"ORA STO UTILIZZANDO IL MODELLO :  {modello}")
             
             inizio = time.perf_counter()
-            f.write(f"PARSED TEXT -->  {parsed_response['parsed_text']}")
-            f.write(f"PARSED TEXT -->  {gold['gold_text']}")
+            compare.write(f"PARSED TEXT -->  {parsed_response['parsed_text']}")
+            compare.write(f"GOLD TEXT -->  {gold['gold_text']} \n")
             #ollama_chat(modello , parsed_response['parsed_text'], gold['gold_text'])
             
             fine = time.perf_counter()
             
             durata = fine - inizio
             
-            time.sleep(5)
+            #time.sleep(5)
             
             file_output.write(f"TEMPO IMPIEGATO DA {modello} : {durata:.2f} \n")
             print(f"TEMPO IMPIEGATO DA {modello} : {durata:.2f}")
@@ -192,11 +193,49 @@ print(f"SCORE :   {output['score']}")
 print(f"FEEDBACK :    {output['feedback']}")
 '''
 
+def endpoint_test():
+    #RICHIESTA DOMINI SUPPORTATI
+    url = "http://localhost:8003/domains"
+    response = requests.get(url)
+    domain = response.json()
+    
+    for dominio in domain['domains']:
+        #RICHIESTA GOLD STANDARD DOMINIO
+        url = f"http://localhost:8003/full_gold_standard"
+        print(url)
+        response = requests.get(url, params={'domain' : {dominio}})
+        data = response.json()
+        for gold in data['gold_standard']:
+            print("sono in gold standard")
+            url = "http://localhost:8003/parse"
+            params = {
+                    'url' : gold['url'],
+                    'html_text' : gold['html_text'],
+            }
+            
+            res_parser = requests.post(url, json=params)
+            parsed_response = res_parser.json()
+            
+            print("sono in evaluate")
+            url =  "http://localhost:8003/evaluate_judge"
+            params = {
+                'parsed_text' : parsed_response['parsed_text'],
+                'gold_text' : gold['gold_text'],
+            }
+            
+            res_llm = requests.post(url, json=params)
+            parsed_llm_res = res_llm.json()
+            print("risposta evaluate")
+            print(parsed_llm_res)
+            
+            
+
 if __name__ == '__main__':
     
     #modelli = ['ministral-3:3b', 'gemma4:e2b', 'qwen3:4b', 'llama3.2:3b', 'phi4-mini']
     modelli = ['qwen3:4b']
-    server_test()
+    #server_test()
+    endpoint_test()
     
     '''
     file_output.write("SYSTEM PROMPT :" + system_prompt + "\n")
