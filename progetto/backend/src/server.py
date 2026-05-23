@@ -9,6 +9,7 @@ import mistune
 from bs4 import BeautifulSoup
 import string
 from ollama import chat
+import mariadb
 
 app = FastAPI(title="Parser")
 
