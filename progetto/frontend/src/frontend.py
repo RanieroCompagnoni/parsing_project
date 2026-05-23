@@ -96,7 +96,7 @@ async def tester_post(request: Request, url: str = Form(...), mode: str = Form(.
     except Exception as e:
         error_message = f"Errrore di connessione al backend: {str(e)}"
         
-    mock_gs_urls = ["https://it.wikipedia.org/wiki/Intelligenza_artificiale"]
+    mock_gs_urls = []
     
     return templates.TemplateResponse(
         request=request,
@@ -118,38 +118,53 @@ async def gold_standard_get(request: Request):
         response = requests.get(f"{BACKEND_URL}/domains")
         domains = response.json().get("domains", [])
     except:
-        domains = ["wikipedia.org", "ilpost.it"]
-    mock_gs_urls = [
-        "https://it.wikipedia.org/wiki/Intelligenza_artificiale",
-        "https://it.wikipedia.org/wiki/Apprendimento_automatico",
-        "https://it.wikipedia.org/wiki/Reti_neurali_artificiali"
-    ]
+        domains = []
 
     return templates.TemplateResponse(
         request=request,
         name="gold_standard.html",
         context={
             "domains": domains,
-            "gs_urls": mock_gs_urls,
+            "gs_urls": [],
             "downloaded_html": None
         }
     )
 
 @app.post("/gold-standard/fetch", response_class=HTMLResponse)
 async def gold_standard_fetch(request: Request, url: str = Form(...), domain: str = Form(...)):
-    mock_html = f"<!DOCTYPE html>\n<html>\n<body>\n<h1>Contenuto di {url}</h1>\n<p>Esempio di testo scaricato per il dominio {domain}...</p>\n</body>\n</html>"
-    domains = ["wikipedia.org", "ilpost.it"]
-    mock_gs_urls = ["https://it.wikipedia.org/wiki/Intelligenza_artificiale"]
+    
+    try:
+        dom_response = requests.get(f"{BACKEND_URL}/domains")
+        domains = dom_response.json().get("domains", [])
+    except:
+        domains = []
+        
+    downloaded_html = "Errore durante il download dell'HTML dal web."
+    try:
+        parse_response = requests.get(f"{BACKEND_URL}/parse", params={"url": url})
+        if parse_response.status_code == 200:
+            downloaded_html = parse_response.json().get("html_text", "Nessun HTML restituito.")
+    except:
+        pass
+    
+    gs_urls = []
+    try:
+        gs_response = requests.get(f"{BACKEND_URL}/full_gold_standard", params={"domain": domain})
+        if gs_response.status_code == 200:
+            entries = gs_response.json().get("gold_standard", [])
+            gs_urls = [entry["url"] for entry in entries]
+    except:
+        pass
 
     return templates.TemplateResponse(
         request=request,
         name="gold_standard.html",
         context={
             "domains": domains,
-            "gs_urls": mock_gs_urls,
+            "gs_urls": gs_urls,
             "url": url,
             "selected_domain": domain,
-            "downloaded_html": mock_html
+            "downloaded_html": downloaded_html
         }
     )
     

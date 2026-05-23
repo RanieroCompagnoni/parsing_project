@@ -8,7 +8,7 @@ from typing import List, Optional, Counter, Dict
 import mistune
 from bs4 import BeautifulSoup
 import string
-from ollama import chat
+import ollama
 import mariadb
 
 app = FastAPI(title="Parser")
@@ -62,6 +62,11 @@ class ParseHtmlInput(BaseModel):
 class EvaluationInput(BaseModel):
     parsed_text: str
     gold_text: str
+    
+class FullEvaluationOutput(BaseModel):
+    token_level_eval: TokenLevelEval
+    judge_score: float
+    x_eval: dict = {}
 
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
@@ -263,8 +268,8 @@ def full_gold_standard(domain : str) -> dict:
             ))
         return {"gold_standard": result}
 
-@app.get("/full_gs_eval")
-async def full_gs_eval(domain : str) -> EvaluationOutput:
+@app.get("/full_gs_eval", response_model=FullEvaluationOutput)
+async def full_gs_eval(domain : str):
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
@@ -281,10 +286,11 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
     with open(filepath, 'r', encoding='utf-8') as f:
         gs_entries = json.load(f)
 
-        total_precision = 0
-        total_recall = 0
-        total_f1 = 0
-        count = 0
+        total_precision = 0.0
+        total_recall = 0.0
+        total_f1 = 0.0
+        total_judge_score = 0.0
+        count = 0.0
 
         for entry in gs_entries:
             url = entry['url']
@@ -293,25 +299,36 @@ async def full_gs_eval(domain : str) -> EvaluationOutput:
 
             parse_input= ParseHtmlInput(url=url, html_text=html_text)
             parse_result = await parse_from_html(parse_input)
+            
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
 
             total_precision += eval_result.token_level_eval.precision
             total_recall += eval_result.token_level_eval.recall
             total_f1 += eval_result.token_level_eval.f1
+            
+            judge_input = EvaluateJudge(parsed_text=parse_result.parsed_text, gold_text=gold_text)
+            judge_result = await evaluate_judge(judge_input)
+            
+            if judge_result is not None:
+                total_judge_score += judge_result.judge_score
+            
             count += 1
 
         avg_precision = total_precision / count if count > 0 else 0.0
         avg_recall = total_recall / count if count > 0 else 0.0
         avg_f1 = total_f1 / count if count > 0 else 0.0
+        avg_judge_score = total_judge_score / count if count > 0 else 0.0
 
-        return EvaluationOutput(
-        token_level_eval=TokenLevelEval(
+        return FullEvaluationOutput(
+            token_level_eval=TokenLevelEval(
             precision=avg_precision,
             recall=avg_recall,
             f1=avg_f1
-        )
-    ) 
+            ),
+            judge_score=avg_judge_score,
+            x_eval={}
+        ) 
 
 def remove_markdown(md: str) -> str:
     html = mistune.html(md)
@@ -392,7 +409,7 @@ async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
     #print("SYSTEM PROMPT :" + system_prompt)
     #print("PROMPT : " + prompt1)
     
-    response = chat(
+    response = ollama.chat(
         model= model,
         messages=[{'role' : 'system', 'content' : system_prompt},{'role': 'user', 'content': prompt1 }],
         format=Valutazione.model_json_schema(),
