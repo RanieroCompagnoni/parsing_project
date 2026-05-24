@@ -1,13 +1,23 @@
-import mariadb, os, json
+import mariadb, os, json, time
+from typing import Any
 
-def get_connection():
-    return mariadb.connect(
-        host = "db",
-        user =  "my_username",
-        password = "my_password",
-        database = "my_database",
-        port = 3306
-    )
+def get_connection()->Any:
+    conn = None
+    for i in range(20):
+        try:
+            conn= mariadb.connect(
+                host = "db",
+                user =  "my_username",
+                password = "my_password",
+                database = "my_database",
+                port = 3306
+            )
+            return conn
+        except mariadb.Error:
+            time.sleep(3)
+    if conn is None:
+        raise Exception("Connessione al database fallita")
+
 
 conn = get_connection()
 cursor = conn.cursor()
