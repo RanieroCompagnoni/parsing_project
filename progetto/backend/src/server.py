@@ -68,6 +68,11 @@ class FullEvaluationOutput(BaseModel):
     judge_score: float
     x_eval: dict = {}
 
+class StatusOutput(BaseModel):
+    backend: str
+    database: str
+    ollama: str
+
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
@@ -106,6 +111,38 @@ def get_parser_config(domain : str) -> ParserConfig:
                         target_elements = ["p"],
                         excluded_selector = ""
                     ))
+
+@app.get("/status", response_model=StatusOutput)
+def get_status():
+    status_report = {
+        "backend": "ok",
+        "database": "error",
+        "ollama": "error"
+    }
+    try:
+        conn=mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database",
+            connect_timeout=2
+        )
+        conn.ping()
+        conn.close()
+        status_report["database"] = "ok"
+    except Exception as e:
+        print(f"DEBUG - Errore connessione database: {e}")
+        status_report["database"] = "error"
+        
+    try:
+        ollama.list()
+        status_report["ollama"] = "ok"
+    except Exception as e:
+        print(f"DEBUG - Errore connessione Ollama: {e}")
+        status_report["ollama"] = "error"
+        
+    return StatusOutput(**status_report)
 
 @app.get("/parse")
 async def parse_from_url(url : str) -> ParserOutput:

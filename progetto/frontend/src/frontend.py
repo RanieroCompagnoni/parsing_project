@@ -19,13 +19,18 @@ async def home(request: Request):
     supported_domains = []
     error_message = None
     
-    try: #prova a fare una richiesta al backend per ottenere i domini supportati
-        response = requests.get(f"{BACKEND_URL}/domains")
-        if response.status_code == 200:
-            status["backend"] = True
-            supported_domains = response.json().get("domains", [])
-            status["db"] = True #MOMENTANEO, se il backend risponde assumiamo che anche il db sia operativo. In futuro si potrebbe aggiungere un endpoint specifico per verificare lo stato del db
-            status["ollama"] = True #MOMENTANEO, se il backend risponde assumiamo che anche ollama sia operativo. In futuro si potrebbe aggiungere un endpoint specifico per verificare lo stato di ollama
+    try:
+        status_response = requests.get(f"{BACKEND_URL}/status")
+        if status_response.status_code == 200:
+            real_status = status_response.json()
+            status["backend"] = True if real_status.get("backend") == "ok" else False
+            status["db"] = True if real_status.get("database") == "ok" else False
+            status["ollama"] = True if real_status.get("ollama") == "ok" else False
+
+        dom_response = requests.get(f"{BACKEND_URL}/domains")
+        if dom_response.status_code == 200:
+            supported_domains = dom_response.json().get("domains", [])
+            
     except requests.exceptions.RequestException as e:
         error_message = "Impossibile connettersi al backend. Assicurati che i container Docker siano in esecuzione."
         print(f"Errore nella richiesta al backend: {e}")
