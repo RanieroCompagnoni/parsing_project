@@ -73,6 +73,10 @@ class StatusOutput(BaseModel):
     database: str
     ollama: str
 
+class DatabaseSchemaOutput(BaseModel):
+    web_resources: Dict[str, str]
+    gold_standard: Dict[str, str]
+
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
@@ -143,6 +147,81 @@ def get_status():
         status_report["ollama"] = "error"
         
     return StatusOutput(**status_report)
+
+@app.get("/db_schema")
+def get_db_schema():
+    try:
+        conn=mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database",
+            connect_timeout=2
+        )
+        cursor = conn.cursor()
+
+        schema = {
+            "web_resources": {},
+            "gold_standard": {}
+        }
+
+        cursor.execute("""
+            SELECT 
+                COLUMN_NAME,
+                COLUMN_TYPE,
+                COLUMN_KEY
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_SCHEMA = 'my_database' 
+                AND TABLE_NAME = 'web_resources'
+            ORDER BY ORDINAL_POSITION
+        """)
+        
+        for col in cursor.fetchall():
+            column_name = col[0]
+            column_type = col[1] 
+            column_key = col[2]
+
+            if column_key == 'PRI':
+                column_type += ", PK"
+            
+            schema["web_resources"][column_name] = column_type
+        
+        cursor.execute("""
+            SELECT 
+                COLUMN_NAME,
+                COLUMN_TYPE,
+                COLUMN_KEY
+            FROM INFORMATION_SCHEMA.COLUMNS 
+            WHERE TABLE_SCHEMA = 'my_database' 
+                AND TABLE_NAME = 'gold_standard'
+            ORDER BY ORDINAL_POSITION
+        """)
+        
+        for col in cursor.fetchall():
+            column_name = col[0]
+            column_type = col[1]
+            column_key = col[2]
+            
+            if column_key == 'PRI':
+                column_type += ", PK"
+            
+            # Se la colonna si chiama url ed è una chiave MUL o PRI (essendo anche PK in questo caso)
+            if column_name == 'url':
+                column_type += ", FK(web_resources.url)"
+            
+            schema["gold_standard"][column_name] = column_type
+        
+        cursor.close()
+        conn.close()
+        
+        return DatabaseSchemaOutput(
+            web_resources=schema["web_resources"],
+            gold_standard=schema["gold_standard"]
+        )
+            
+    except Exception as e:
+        print("errore")
 
 @app.get("/parse")
 async def parse_from_url(url : str) -> ParserOutput:
