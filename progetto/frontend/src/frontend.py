@@ -1,4 +1,4 @@
-from fastapi import FastAPI, Request, Form
+from fastapi import FastAPI, Request, Form, HTTPException
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 from fastapi.staticfiles import StaticFiles
@@ -71,7 +71,9 @@ async def tester_post(request: Request, url: str = Form(...), mode: str = Form(.
     error_message = None
     
     try:
-        response = requests.get(f"{BACKEND_URL}/parse", params={"url": url})
+        is_local = (mode == "local")
+        parse_payload = {"url": url, "local": is_local}
+        response = requests.post(f"{BACKEND_URL}/parse", json=parse_payload)
         
         if response.status_code==200:
             parsed_output = response.json()
@@ -146,11 +148,12 @@ async def gold_standard_fetch(request: Request, url: str = Form(...), domain: st
         
     downloaded_html = "Errore durante il download dell'HTML dal web."
     try:
-        parse_response = requests.get(f"{BACKEND_URL}/parse", params={"url": url})
+        parse_payload = {"url": url, "local": False}
+        parse_response = requests.post(f"{BACKEND_URL}/parse", json=parse_payload)
         if parse_response.status_code == 200:
             downloaded_html = parse_response.json().get("html_text", "Nessun HTML restituito.")
-    except:
-        pass
+    except Exception as e:
+        print(f"Errore parse: {e}")
     
     gs_urls = []
     try:
@@ -181,25 +184,26 @@ class GoldStandardSaveInput(BaseModel):
 
 @app.post("/gold-standard/save")
 async def gold_standard_save(payload: GoldStandardSaveInput):
-    # Questo è il payload pronto da spedire al backend 
-    backend_payload = {
-        "url": payload.url,
-        "domain": payload.domain,
-        "html_text": payload.html_text,
-        "gold_text": payload.gold_text
-    }
-    
     try:
-        # Quando il backend gestirà l'inserimento nel database, scommento queste righe:
-        # response = requests.post(f"{BACKEND_URL}/gold_standard", json=backend_payload)
-        # if response.status_code != 200:
-        #     raise HTTPException(status_code=500, detail="Errore di salvataggio nel DB")
+        res_web = requests.post(
+            f"{BACKEND_URL}/add_web_resource",
+            json={"url": payload.url, "html_text": payload.html_text}
+        )
+        if res_web.status_code != 200 or res_web.json().get("status") == "error":
+            raise HTTPException(status_code=500, detail="Errore di salvataggio della risorsa web")
         
-        # Per ora simulo il successo
-        print(f"DEBUG - Ricevuto salvataggio dal frontend per URL: {payload.url}")
+        res_gs = requests.post(
+            f"{BACKEND_URL}/add_gold_standard",
+            json={"url": payload.url, "gold_text": payload.gold_text}
+        )
+        if res_gs.status_code != 200 or res_gs.json().get("status") == "error":
+            raise HTTPException(status_code=500, detail="Errore di salvataggio del gold standard")
+        
+        print(f"DEBUG - Salvataggio completato con successo per URL: {payload.url}")
         return {"status": "success"}
-        
+    
     except Exception as e:
+        print(f"DEBUG - Errore durante il salvataggio: {e}")
         return {"status": "error", "message": str(e)}
     
 #MOMENTANEO

@@ -55,9 +55,9 @@ class GoldStandardOutput(BaseModel):
     html_text : str
     gold_text : str
     
-class ParseHtmlInput(BaseModel):
+class ParseInput(BaseModel):
     url: str
-    html_text: str
+    local: bool = False
     
 class EvaluationInput(BaseModel):
     parsed_text: str
@@ -79,6 +79,17 @@ class DatabaseSchemaOutput(BaseModel):
 
 class AddDeleteOutput(BaseModel):
     status : str
+    
+class WebResourceInput(BaseModel):
+    url : str
+    html_text : str
+    
+class GoldStandardInput(BaseModel):
+    url : str
+    gold_text : str
+    
+class ResourceDeleteInput(BaseModel):
+    url : str
 
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
@@ -152,7 +163,7 @@ def get_status():
     return StatusOutput(**status_report)
 
 @app.get("/db_schema")
-def get_db_schema():
+def get_db_schema() -> DatabaseSchemaOutput:
     try:
         conn=mariadb.connect(
             user="my_username",
@@ -223,56 +234,13 @@ def get_db_schema():
         )
             
     except Exception as e:
-        print("errore")
-
-@app.get("/parse")
-async def parse_from_url(url : str) -> ParserOutput:
-    parsed_url = urlparse(url)
-    domain = parsed_url.netloc
-
-    if domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(status_code=400,detail=f"Dominio non supportato : {domain}")
-    
-    config = get_parser_config(domain)
-
-    md_generator = DefaultMarkdownGenerator(
-        options={
-            "ignore_links" : True
-        }
-    )
-    
-    browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
-                                target_elements=config.target_elements,
-                                excluded_selector = config.excluded_selector,
-                                markdown_generator=md_generator)
-
-    async with AsyncWebCrawler(config=browser_cfg) as crawler:
-
-        result = await crawler.arun(
-            url = url,
-            config = crawler_cfg
-        )
-
-        if not result.success or result.status_code == 404:
-            raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
-    
-        parsed_text = result.markdown if result.markdown else ""
-        #pulizia numeri
-        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
-
-        return ParserOutput(
-            url = url,
-            domain = domain,
-            title = result.metadata.get("title"),
-            html_text = result.html,
-            parsed_text = parsed_text
-        )
+        print(f"DEBUG - Errore in /db_schema: {e}")
+        raise HTTPException(status_code=500, detail="Errore di connessione al database.")
 
 @app.post("/parse")
-async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
+async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     url = payload.url
-    html_text = payload.html_text
+    local = payload.local
     
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
@@ -295,26 +263,66 @@ async def parse_from_html(payload: ParseHtmlInput) -> ParserOutput:
                                 markdown_generator=md_generator)
 
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
+        if local:
+            try:
+                conn = mariadb.connect(
+                    user="my_username", password="my_password",
+                    host="db", port=3306, database="my_database"
+                )
+                cursor= conn.cursor()
+                cursor.execute("SELECT html_text, title FROM web_resources WHERE url = ?",(url,))
+                row = cursor.fetchone()
+                cursor.close()
+                conn.close()
+                
+                if not row:
+                    raise HTTPException(status_code=404,detail=f"URL non trovato in locale. Salvalo prima dal Gold Standard.")
+                
+                html_text = row[0]
+                db_title = row[1]
+                
+                result = await crawler.arun(
+                    url = f"raw:{html_text}",
+                    config = crawler_cfg
+                )
+                
+                if not result.success:
+                    raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
+                
+                parsed_text = result.markdown if result.markdown else ""
+                parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+                
+                return ParserOutput(
+                    url = url,
+                    domain = domain,
+                    title = db_title,
+                    html_text = html_text,
+                    parsed_text = parsed_text
+                )
+            except mariadb.Error as e:
+                print(f"DEBUG - Errore database in /parse locale: {e}")
+                raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
+            
+        else:
+            result = await crawler.arun(
+                url = url,
+                config = crawler_cfg
+            )
 
-        result = await crawler.arun(
-            url = f"raw:{html_text}",
-            config = crawler_cfg
-        )
-
-        if not result.success or result.status_code == 404:
-            raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
+            if not result.success or result.status_code == 404:
+                raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
     
-        parsed_text = result.markdown if result.markdown else ""
-        #pulizia numeri
-        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+            parsed_text = result.markdown if result.markdown else ""
+            #pulizia numeri
+            parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
 
-        return ParserOutput(
-            url = url,
-            domain = domain,
-            title = result.metadata.get("title"),
-            html_text = html_text,
-            parsed_text = parsed_text
-        )
+            return ParserOutput(
+                url = url,
+                domain = domain,
+                title = result.metadata.get("title"),
+                html_text = result.html,
+                parsed_text = parsed_text
+            )
 
 @app.get("/domains")
 def get_domains()->Domains:
@@ -391,32 +399,41 @@ async def full_gs_eval(domain : str):
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
-    filename = domain.replace('.', '_') + '_gs.json'
-    server_dir = os.path.dirname(os.path.abspath(__file__))
-    backend_dir = os.path.dirname(server_dir)
-    project_dir = backend_dir
-
-    gs_data_dir = os.path.join(project_dir, "gs_data")
-    filepath  = os.path.join(gs_data_dir, filename)
-
-    if not os.path.exists(filepath):
-        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
-    with open(filepath, 'r', encoding='utf-8') as f:
-        gs_entries = json.load(f)
-
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT gs.url, gs.gold_text
+            FROM gold_standard gs
+            JOIN web_resources wr ON gs.url = wr.url
+            WHERE wr.domain = ?
+        """, (domain,))
+        
+        rows = cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        if not rows:
+            raise HTTPException(status_code=404, detail="Nessun Gold Standard trovato per questo dominio.")
+        
         total_precision = 0.0
         total_recall = 0.0
         total_f1 = 0.0
         total_judge_score = 0.0
-        count = 0.0
+        count = 0
+        
+        for row in rows:
+            url = row[0]
+            gold_text = row[1]
 
-        for entry in gs_entries:
-            url = entry['url']
-            gold_text = entry['gold_text']
-            html_text = entry['html_text']
-
-            parse_input= ParseHtmlInput(url=url, html_text=html_text)
-            parse_result = await parse_from_html(parse_input)
+            parse_input= ParseInput(url=url, local=True)
+            parse_result = await parse_url_endpoint(parse_input)
             
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
@@ -432,24 +449,28 @@ async def full_gs_eval(domain : str):
                 total_judge_score += judge_result.judge_score
             
             count += 1
-
+        
         avg_precision = total_precision / count if count > 0 else 0.0
         avg_recall = total_recall / count if count > 0 else 0.0
         avg_f1 = total_f1 / count if count > 0 else 0.0
         avg_judge_score = total_judge_score / count if count > 0 else 0.0
-
+        
         return FullEvaluationOutput(
             token_level_eval=TokenLevelEval(
-            precision=avg_precision,
-            recall=avg_recall,
-            f1=avg_f1
+                precision=avg_precision,
+                recall=avg_recall,
+                f1=avg_f1
             ),
             judge_score=avg_judge_score,
             x_eval={}
-        ) 
-
-@app.post("/add_web_resources")
-def add_web_resources(url : str, html_text : str) -> AddDeleteOutput:
+        )
+        
+    except mariadb.Error as e:
+        print(f"DEBUG - Errore database in /full_gs_eval: {e}")
+        raise HTTPException(status_code=500, detail="Errore di connessione al database.")
+    
+@app.post("/add_web_resource")
+def add_web_resource(payload: WebResourceInput) -> AddDeleteOutput:
     try:
         conn = mariadb.connect(
             user="my_username",
@@ -461,11 +482,11 @@ def add_web_resources(url : str, html_text : str) -> AddDeleteOutput:
 
         cursor = conn.cursor()
 
-        parsed_url = urlparse(url)
+        parsed_url = urlparse(payload.url)
         domain = parsed_url.netloc
-        soup = BeautifulSoup(html_text, "html.parser")
+        soup = BeautifulSoup(payload.html_text, "html.parser")
         title = soup.title.string if soup.title else ""
-        cursor.execute("INSERT INTO web_resources(url, domain, title, html_text, created_at) VALUES (?, ?, ?, ?, NOW())", (url,domain,title,html_text))
+        cursor.execute("INSERT IGNORE INTO web_resources(url, domain, title, html_text, created_at) VALUES (?, ?, ?, ?, NOW())", (payload.url,domain,title,payload.html_text))
 
         conn.commit()
 
@@ -473,11 +494,12 @@ def add_web_resources(url : str, html_text : str) -> AddDeleteOutput:
         conn.close()
 
         return AddDeleteOutput(status = "ok")
-    except:
+    except Exception as e:
+        print(f"DEBUG - Errore in /add_web_resource: {e}")
         return AddDeleteOutput(status= "error")
     
 @app.post("/add_gold_standard")
-def add_gold_standard(url : str, gold_text : str) -> AddDeleteOutput:
+def add_gold_standard(payload: GoldStandardInput) -> AddDeleteOutput:
     try:
         conn = mariadb.connect(
             user="my_username",
@@ -489,13 +511,13 @@ def add_gold_standard(url : str, gold_text : str) -> AddDeleteOutput:
 
         cursor = conn.cursor()
 
-        cursor.execute("SELECT url FROM web_resources where url = ?",(url))        
+        cursor.execute("SELECT url FROM web_resources where url = ?",(payload.url,))        
         if cursor.fetchone() is None:
             cursor.close()
             conn.close()
             return AddDeleteOutput(status= "error")
 
-        cursor.execute("INSERT INTO gold_standard(url, gold_text, created_at) VALUES (?, ?, NOW())", (url,gold_text))
+        cursor.execute("REPLACE INTO gold_standard(url, gold_text, created_at) VALUES (?, ?, NOW())", (payload.url,payload.gold_text))
 
         conn.commit()
 
@@ -503,7 +525,8 @@ def add_gold_standard(url : str, gold_text : str) -> AddDeleteOutput:
         conn.close()
 
         return AddDeleteOutput(status = "ok")
-    except:
+    except Exception as e:
+        print(f"DEBUG - Errore in /add_gold_standard: {e}")
         return AddDeleteOutput(status= "error")
 
 def remove_markdown(md: str) -> str:
