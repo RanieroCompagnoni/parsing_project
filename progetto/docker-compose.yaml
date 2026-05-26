@@ -21,6 +21,14 @@ services:
       - "11434:11434"
     volumes:
       - ollama_data:/root/.ollama # Monta un volume per la persistenza dei dati di Ollama
+    entrypoint:
+      - /bin/sh
+      - -c
+      - |
+        ollama serve &
+        until ollama list > /dev/null 2>&1; do sleep 1; done
+        ollama pull qwen3:4b
+        wait
 
   backend:
     build: ./backend

@@ -4,14 +4,19 @@ from urllib.parse import urlparse
 from crawl4ai.markdown_generation_strategy import DefaultMarkdownGenerator
 from crawl4ai import AsyncWebCrawler, BrowserConfig, CrawlerRunConfig, CacheMode
 import re, json, os
-from typing import List, Optional, Counter, Dict
+from typing import List, Optional, Counter, Dict, Tuple
 import mistune
 from bs4 import BeautifulSoup
 import string
 import ollama
 import mariadb
+import difflib
+
+
 
 app = FastAPI(title="Parser")
+
+
 
 class ParserOutput(BaseModel):
     url : str
@@ -26,7 +31,7 @@ class Valutazione(BaseModel):
 
 class llmOutput(BaseModel):
     model_name : str
-    judge_score : int
+    judge_score : float
     judge_feedback : str
     
 class EvaluateJudge(BaseModel):
@@ -537,6 +542,66 @@ def remove_markdown(md: str) -> str:
     text = re.sub(r'[ \t]+', ' ', str(soup))
     text = re.sub(r'\n+', '\n', text)
     return text.strip()
+
+""" TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
+
+NUM_CTX = 32000   
+
+
+
+def chunka_allineato(parsed: str, gold: str,
+                     num_ctx: int = NUM_CTX,
+                     soglia_ancora: int = 80) -> List[Tuple[str, str]]:
+   
+    budget_chars = int((num_ctx - 1500) * 3.5)
+
+    #se parsed + gold entrano gia in una chiamata no split
+    if len(parsed) + len(gold) <= budget_chars:
+        return [(parsed, gold)]
+
+    #ancore: blocchi identici lunghi >= soglia_ancora
+    sm = difflib.SequenceMatcher(a=gold, b=parsed, autojunk=False)
+    ancore = [b for b in sm.get_matching_blocks() if b.size >= soglia_ancora]
+    if not ancore:
+        print("ATTENZIONE: nessuna ancora >= soglia, valuto come chunk unico")
+        return [(parsed, gold)]
+
+    # ogni coppia (parsed_chunk + gold_chunk) deve stare nel budget:
+    # i due lati sono ~uguali, quindi ognuno punta a ~meta budget
+    soglia_target = int(budget_chars * 0.45)
+
+    #candidati punti di taglio (pos_gold, pos_parsed)
+    punti_taglio = []
+    for b in ancore:
+        n = max(1, b.size // soglia_target)
+        for k in range(1, n + 1):
+            offset = b.size * k // (n + 1)
+            offset = _offset_su_newline(gold, b.a, b.size, offset)
+            punti_taglio.append((b.a + offset, b.b + offset))
+    punti_taglio.sort()
+
+    #taglio quando UN LATO supera soglia_target
+    chunks = []
+    inizio_gold = inizio_parsed = 0
+    for cut_gold, cut_parsed in punti_taglio:
+        if (cut_gold - inizio_gold) >= soglia_target or \
+           (cut_parsed - inizio_parsed) >= soglia_target:
+            chunks.append((parsed[inizio_parsed:cut_parsed],
+                           gold[inizio_gold:cut_gold]))
+            inizio_gold, inizio_parsed = cut_gold, cut_parsed
+
+    chunks.append((parsed[inizio_parsed:], gold[inizio_gold:]))
+    return [(p, g) for p, g in chunks if p.strip() or g.strip()]
+
+def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
+    fine = start + size
+    pos = testo.find('\n', start + offset, fine)
+    if pos != -1:
+        return pos - start + 1
+    return offset
+
+""" TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
+
   
 @app.post("/evaluate")
 def evaluate(payload: EvaluationInput) -> EvaluationOutput :
@@ -574,11 +639,9 @@ def evaluate(payload: EvaluationInput) -> EvaluationOutput :
         )
     )
 
-@app.post("/evaluate_judge")
-async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
-    model = 'qwen3:4b'
-    parsed_text = data.parsed_text
-    gold_text = data.gold_text
+
+def valuta_chunk(parsed_chunk: str, gold_chunk: str,
+                 model: str = 'qwen3:4b') -> Optional[Valutazione]:
     output_rules = """
     {
         score : <da 1 a 5 anche in decimi>,
@@ -588,14 +651,13 @@ async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
     prompt1 = f""" Devi fare una valutazione su questi 2 testi, analizzando la precisione del mio parser che ha generato in output il parsed_text e confrontarlo con il gold_standard (ovvero il testo atteso).
 
     <parsed_text>
-    {parsed_text}
+    {parsed_chunk}
     </parsed_text>
 
     <gold_standard>
-    {gold_text}
+    {gold_chunk}
     </gold_standard>
     """
-
     system_prompt = f""" Sei un valutatore esperto di parser web. Il tuo compito è confrontare un parsed_text (output del parser) con un gold_standard (testo atteso) e assegnare uno score di qualità.
     Rispondi sempre in italiano e la tua risposta deve avere questa struttura:
     {output_rules}
@@ -604,66 +666,54 @@ async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
     -Quando pensi di aver trovato una differenza ricontrollala, per evitare qualunque allucinazione in modo da segnalare solo differenze reali.
     -Valuta SOLO il contenuto informativo, NON la formattazione.
     """
-    
-    #print("SYSTEM PROMPT :" + system_prompt)
-    #print("PROMPT : " + prompt1)
-    
-    response = ollama.chat(
-        model= model,
-        messages=[{'role' : 'system', 'content' : system_prompt},{'role': 'user', 'content': prompt1 }],
-        format=Valutazione.model_json_schema(),
-        think=False,
-        keep_alive=0,
-        options={
-        'temperature': 0.7,
-        'top_p': 0.8,
-        'top_k': 20,
-        'min_p': 0,
-        'num_ctx' : 64000,
-        'presence_penalty': 1.5,
-        }
-    )
 
-    ##OUTPUT 
+    response = ollama.chat(
+        model=model,
+        messages=[{'role': 'system', 'content': system_prompt},
+                  {'role': 'user', 'content': prompt1}],
+        format=Valutazione.model_json_schema(),
+        think=False, keep_alive=0,
+        options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20,
+                 'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
+    )
     try:
-        print(f"DEBUG - lunghezza risposta: {len(response.message.content)}")
-        #print(f"DEBUG - risposta grezza: {response.message.content[:500]}")
-        
-        output = Valutazione.model_validate_json(response.message.content)
-        
+        return Valutazione.model_validate_json(response.message.content)
     except ValidationError as e:
-        print("ERRORE NELLA  VALIDAZIONE")
-        
-        print(f"ERRORE - Token in input: {response['prompt_eval_count']} ")
-        print(f"ERRORE - Token in output: {response['eval_count']}  ")
-        print(f"ERRORE - Totale: {response['prompt_eval_count'] + response['eval_count']} ")
-        
-        print(f"DEBUG - token in input : {response['prompt_eval_count']}  -- token in output {response['eval_count']} -- totale {response['prompt_eval_count'] + response['eval_count']}")
-        return 
-    
-    print(f"SCORE :   {output.score} ")
-    print(f"FEEDBACK :    {output.feedback} ")
-    
-    #DATI TOKEN 
-    print(f"Token in input: {response['prompt_eval_count']} ")
-    print(f"Token in output: {response['eval_count']}  ")
-    print(f"Totale: {response['prompt_eval_count'] + response['eval_count']} ")
-    
+        print("ERRORE NELLA VALIDAZIONE")
+        print(f"ERRORE - token input {response['prompt_eval_count']} / output {response['eval_count']}")
+        return None
+
+
+@app.post("/evaluate_judge")
+async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
+    model = 'qwen3:4b'
+
+    coppie = chunka_allineato(data.parsed_text, data.gold_text,
+                              num_ctx=NUM_CTX, soglia_ancora=80)
+    print(f"DEBUG - chunk generati: {len(coppie)}")
+
+    somma_pesata = 0.0
+    somma_pesi = 0
+    feedback_parziali = []
+
+    for i, (parsed_chunk, gold_chunk) in enumerate(coppie):
+        val = valuta_chunk(parsed_chunk, gold_chunk, model)
+        if val is None:
+            continue
+        peso = len(gold_chunk)
+        somma_pesata += val.score * peso
+        somma_pesi += peso
+        feedback_parziali.append(f"[chunk {i}] {val.feedback}")
+        print(f"DEBUG - chunk {i}: score={val.score}")
+
+    if somma_pesi == 0:
+        return
+
     return llmOutput(
         model_name=model,
-        judge_score=output.score,
-        judge_feedback=output.feedback
+        judge_score=somma_pesata / somma_pesi,
+        judge_feedback=" | ".join(feedback_parziali)
     )
-    
-    """
-    print(f"SCORE :   {output.score} ")
-    print(f"FEEDBACK :    {output.feedback} ")
-    
-    #DATI TOKEN 
-    print(f"Token in input: {response['prompt_eval_count']} ")
-    print(f"Token in output: {response['eval_count']}  ")
-    print(f"Totale: {response['prompt_eval_count'] + response['eval_count']} ")
-    """
     
 if __name__ == "__main__":
     import uvicorn
