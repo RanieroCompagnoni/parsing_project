@@ -77,6 +77,9 @@ class DatabaseSchemaOutput(BaseModel):
     web_resources: Dict[str, str]
     gold_standard: Dict[str, str]
 
+class AddDeleteOutput(BaseModel):
+    status : str
+
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
@@ -206,7 +209,6 @@ def get_db_schema():
             if column_key == 'PRI':
                 column_type += ", PK"
             
-            # Se la colonna si chiama url ed è una chiave MUL o PRI (essendo anche PK in questo caso)
             if column_name == 'url':
                 column_type += ", FK(web_resources.url)"
             
@@ -445,6 +447,64 @@ async def full_gs_eval(domain : str):
             judge_score=avg_judge_score,
             x_eval={}
         ) 
+
+@app.post("/add_web_resources")
+def add_web_resources(url : str, html_text : str) -> AddDeleteOutput:
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+
+        cursor = conn.cursor()
+
+        parsed_url = urlparse(url)
+        domain = parsed_url.netloc
+        soup = BeautifulSoup(html_text, "html.parser")
+        title = soup.title.string if soup.title else ""
+        cursor.execute("INSERT INTO web_resources(url, domain, title, html_text, created_at) VALUES (?, ?, ?, ?, NOW())", (url,domain,title,html_text))
+
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+
+        return AddDeleteOutput(status = "ok")
+    except:
+        return AddDeleteOutput(status= "error")
+    
+@app.post("/add_gold_standard")
+def add_gold_standard(url : str, gold_text : str) -> AddDeleteOutput:
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT url FROM web_resources where url = ?",(url))        
+        if cursor.fetchone() is None:
+            cursor.close()
+            conn.close()
+            return AddDeleteOutput(status= "error")
+
+        cursor.execute("INSERT INTO gold_standard(url, gold_text, created_at) VALUES (?, ?, NOW())", (url,gold_text))
+
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+
+        return AddDeleteOutput(status = "ok")
+    except:
+        return AddDeleteOutput(status= "error")
 
 def remove_markdown(md: str) -> str:
     html = mistune.html(md)
