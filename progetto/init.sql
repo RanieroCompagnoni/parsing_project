@@ -11,4 +11,5 @@ CREATE TABLE gold_standard (
     gold_text LONGTEXT NOT NULL,
     created_at DATETIME,
     FOREIGN KEY (url) REFERENCES web_resources(url)
+    ON DELETE CASCADE
 );

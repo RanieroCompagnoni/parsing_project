@@ -534,6 +534,69 @@ def add_gold_standard(payload: GoldStandardInput) -> AddDeleteOutput:
         print(f"DEBUG - Errore in /add_gold_standard: {e}")
         return AddDeleteOutput(status= "error")
 
+@app.delete("/web_resource")
+def delete_web_resource(payload: ResourceDeleteInput) -> AddDeleteOutput:
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT url FROM web_resources where url = ?",(payload.url,))  
+        if cursor.fetchone() is None:
+            cursor.close()
+            conn.close()
+            return AddDeleteOutput(status= "error")
+
+        cursor.execute("DELETE FROM web_resources WHERE url = ?",(payload.url,)) 
+
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+
+        return AddDeleteOutput( status="ok" )
+    
+    except Exception as e:
+        print(f"DEBUG - Errore in /delete_web_resource: {e}")
+        return AddDeleteOutput(status= "error")
+
+@app.delete("/gold_standard")
+def delete_gold_standard(payload: ResourceDeleteInput) -> AddDeleteOutput:
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+
+        cursor = conn.cursor()
+
+        cursor.execute("SELECT url FROM gold_standard WHERE url = ?",(payload.url,))
+        if cursor.fetchone() is None:
+            cursor.close()
+            conn.close()
+            return AddDeleteOutput(status= "error")
+
+        cursor.execute( "DELETE FROM gold_standard WHERE url = ?",(payload.url,))
+
+        conn.commit()
+
+        cursor.close()
+        conn.close()
+
+        return AddDeleteOutput( status="ok")
+    except Exception as e:
+        print(f"DEBUG - Errore in /delete_gold_standard: {e}")
+        return AddDeleteOutput(status= "error")
+
 def remove_markdown(md: str) -> str:
     html = mistune.html(md)
     soup = BeautifulSoup(html, "html.parser")
