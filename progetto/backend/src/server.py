@@ -96,6 +96,12 @@ class GoldStandardInput(BaseModel):
 class ResourceDeleteInput(BaseModel):
     url : str
 
+class DbStatsOutput(BaseModel):
+    web_resources: Dict[str, int]
+    gold_standard: Dict[str, int]
+    avg_eval: Dict[str, float]
+    avg_eval_judge: Dict[str, float]
+
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
     backend_dir = os.path.dirname(server_dir)
@@ -242,6 +248,47 @@ def get_db_schema() -> DatabaseSchemaOutput:
         print(f"DEBUG - Errore in /db_schema: {e}")
         raise HTTPException(status_code=500, detail="Errore di connessione al database.")
 
+async def parse_from_html(url : str, html_text : str, title: str | None = None) -> ParserOutput:    
+    parsed_url = urlparse(url)
+    domain = parsed_url.netloc
+
+    if domain not in SUPPORTED_DOMAINS:
+        raise HTTPException(status_code=400,detail=f"Dominio non supportato : {domain}")
+    
+    config = get_parser_config(domain)
+
+    md_generator = DefaultMarkdownGenerator(
+        options={
+            "ignore_links" : True
+        }
+    )
+
+    browser_cfg = BrowserConfig(headless=True)
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
+                                target_elements=config.target_elements,
+                                excluded_selector = config.excluded_selector,
+                                markdown_generator=md_generator)
+
+    async with AsyncWebCrawler(config=browser_cfg) as crawler:
+        result = await crawler.arun(
+            url=f"raw:{html_text}",
+            config=crawler_cfg
+        )
+                
+        if not result.success:
+            raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
+        
+        parsed_text = result.markdown if result.markdown else ""
+        parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+        
+        return ParserOutput(
+            url = url,
+            domain = domain,
+            title = title,
+            html_text = html_text,
+            parsed_text = parsed_text
+        )
+
 @app.post("/parse")
 async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     url = payload.url
@@ -286,24 +333,8 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
                 html_text = row[0]
                 db_title = row[1]
                 
-                result = await crawler.arun(
-                    url = f"raw:{html_text}",
-                    config = crawler_cfg
-                )
-                
-                if not result.success:
-                    raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
-                
-                parsed_text = result.markdown if result.markdown else ""
-                parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
-                
-                return ParserOutput(
-                    url = url,
-                    domain = domain,
-                    title = db_title,
-                    html_text = html_text,
-                    parsed_text = parsed_text
-                )
+                result = await parse_from_html(url=url,html_text=html_text, title = db_title)
+                return result
             except mariadb.Error as e:
                 print(f"DEBUG - Errore database in /parse locale: {e}")
                 raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
@@ -597,6 +628,72 @@ def delete_gold_standard(payload: ResourceDeleteInput) -> AddDeleteOutput:
         print(f"DEBUG - Errore in /delete_gold_standard: {e}")
         return AddDeleteOutput(status= "error")
 
+@app.get("/db_stats")
+def get_db_stats() -> DbStatsOutput:
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+
+        cursor = conn.cursor()
+
+        web_resources = {}
+        gold_standard = {}
+        avg_eval = {}
+        avg_eval_judge = {}
+
+        cursor.execute("SELECT domain, COUNT(*) FROM web_resources GROUP_BY domain")
+        for domain, count in cursor.fetchall():
+             web_resources[domain] = count
+
+        cursor.execute("""
+            SELECT wr.domain, COUNT(*)
+            FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url
+            GROUP BY wr.domain
+        """)
+        for domain, count in cursor.fetchall():
+            gold_standard[domain] = count
+
+        cursor.execute("""
+            SELECT domain,
+                AVG(f1),
+                AVG(precision_score),
+                AVG(recall_score)
+            FROM evaluations
+            GROUP BY domain
+        """)
+        for domain, f1, precision, recall in cursor.fetchall():
+            avg_eval[domain] = {
+                "f1": f1 or 0.0,
+                "precision": precision or 0.0,
+                "recall": recall or 0.0
+            }
+
+        cursor.execute("""
+            SELECT domain, AVG(judge_score)
+            FROM judge_evaluations
+            GROUP BY domain
+        """)
+        for domain, score in cursor.fetchall():
+            avg_eval_judge[domain] = score or 0.0
+
+        cursor.close()
+        conn.close()
+        return DbStatsOutput(
+            web_resources=web_resources,
+            gold_standard=gold_standard,
+            avg_eval=avg_eval,
+            avg_eval_judge=avg_eval_judge
+        )
+    except:
+        raise HTTPException(
+            status_code=500,
+            detail="Errore nel calcolo delle statistiche"
+        )
 def remove_markdown(md: str) -> str:
     html = mistune.html(md)
     soup = BeautifulSoup(html, "html.parser")
@@ -665,12 +762,9 @@ def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
 
 """ TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
 
-  
-@app.post("/evaluate")
-def evaluate(payload: EvaluationInput) -> EvaluationOutput :
-    
-    clean_parsed_text = remove_markdown(payload.parsed_text)
-    clean_gold_text = remove_markdown(payload.gold_text)
+def compute_evaluation(parsed_text: str, gold_text: str):
+    clean_parsed_text = remove_markdown(parsed_text)
+    clean_gold_text = remove_markdown(gold_text)
     
     clean_parsed_text = clean_parsed_text.translate(str.maketrans('', '', string.punctuation))
     clean_gold_text = clean_gold_text.translate(str.maketrans('', '', string.punctuation))
@@ -693,6 +787,13 @@ def evaluate(payload: EvaluationInput) -> EvaluationOutput :
     precision = (correct /total_extracted) if total_extracted > 0 else 0.0
     recall = (correct / total_gs) if total_gs > 0 else 0.0
     f1 = 2 * precision * recall / (precision + recall) if (precision + recall) > 0 else 0.0
+
+    return precision, recall, f1
+
+@app.post("/evaluate")
+def evaluate(payload: EvaluationInput) -> EvaluationOutput :
+    
+    precision, recall, f1 = compute_evaluation(payload.parsed_text, payload.gold_text)
 
     return EvaluationOutput(
         token_level_eval=TokenLevelEval(
@@ -747,11 +848,10 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
         return None
 
 
-@app.post("/evaluate_judge")
-async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
+async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput:
     model = 'qwen3:4b'
 
-    coppie = chunka_allineato(data.parsed_text, data.gold_text,
+    coppie = chunka_allineato(parsed_text, gold_text,
                               num_ctx=NUM_CTX, soglia_ancora=80)
     print(f"DEBUG - chunk generati: {len(coppie)}")
 
@@ -777,7 +877,10 @@ async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
         judge_score=somma_pesata / somma_pesi,
         judge_feedback=" | ".join(feedback_parziali)
     )
-    
+@app.post("/evaluate_judge")
+async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
+   return await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
+
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="0.0.0.0", port=8000)

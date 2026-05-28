@@ -1,5 +1,6 @@
-import mariadb, os, json, time
+import mariadb, os, json, time, asyncio
 from typing import Any
+from server import compute_evaluation, parse_from_html, compute_evaluate_judge
 
 def get_connection()->Any:
     conn = None
@@ -38,5 +39,24 @@ for filename in os.listdir(gs_data_dir):
 
 conn.commit()
 
+cursor.exeute("""
+    SELECT wr.url, wr.domain, wr.html_text, gs.gold_text
+    FROM web_resources wr
+    JOIN gold_standard gs ON wr.url = gs.url
+""")
+
+rows = cursor.fetchall()
+
+for url, domain, html_text, gold_text in rows:
+
+    parsed_output = asyncio.run(parse_from_html(url=url, html_text=html_text))
+    parsed_text = parsed_output.parsed_text
+    precision, recall, f1 = compute_evaluation(parsed_text, gold_text)
+    cursor.execute("INSERT IGNORE INTO parsed_documents (url, domain, parsed_text, created_at) VALUES (?,?,?,NOW())", (url,domain,parsed_text))
+
+    cursor.execute("INSERT IGNORE INTO evaluations (url, domain, f1, precision_score, recall_score, created_at) VALUES (?, ?, ?, ?, ?, NOW())", (url,domain,f1,precision,recall))
+
+    judge_result = asyncio.run(compute_evaluate_judge(parsed_text=parsed_text, gold_text=gold_text))
+    cursor.execute("INSERT IGNORE INTO judge_evaluations (url,domain,judge_score, created_at) VALUES (?, ?, ?, NOW())", (url, domain, judge_result.judge_score))
 cursor.close()
 conn.close()
