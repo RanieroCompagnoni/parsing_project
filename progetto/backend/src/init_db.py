@@ -39,7 +39,7 @@ for filename in os.listdir(gs_data_dir):
 
 conn.commit()
 
-cursor.exeute("""
+cursor.execute("""
     SELECT wr.url, wr.domain, wr.html_text, gs.gold_text
     FROM web_resources wr
     JOIN gold_standard gs ON wr.url = gs.url
