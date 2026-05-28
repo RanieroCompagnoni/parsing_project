@@ -646,7 +646,7 @@ def get_db_stats() -> DbStatsOutput:
         avg_eval = {}
         avg_eval_judge = {}
 
-        cursor.execute("SELECT domain, COUNT(*) FROM web_resources GROUP_BY domain")
+        cursor.execute("SELECT domain, COUNT(*) FROM web_resources GROUP BY domain")
         for domain, count in cursor.fetchall():
              web_resources[domain] = count
 
