@@ -229,15 +229,16 @@ async def stats_get(request: Request):
             total_f1_sum = 0.0
             
             for domain in all_domains:
-                f1_avg= avg_evals.get(domain, {}).get("f1", 0.0)
+                domain_metrics = avg_evals.get(domain, {}).get("token_level_eval", {})
+                f1_avg = domain_metrics.get("f1", 0.0)
                 
                 domain_stat = {
                     "domain": domain,
                     "count_web": web_counts.get(domain, 0),
                     "count_gs": gs_counts.get(domain, 0),
                     "f1_avg": f1_avg,
-                    "precision_avg": avg_evals.get(domain, {}).get("precision", 0.0),
-                    "recall_avg": avg_evals.get(domain, {}).get("recall", 0.0),
+                    "precision_avg": domain_metrics.get("precision", 0.0),
+                    "recall_avg": domain_metrics.get("recall", 0.0),
                     "score_avg": round(avg_judges.get(domain, 0.0), 1)
                 }
                 stats.append(domain_stat)

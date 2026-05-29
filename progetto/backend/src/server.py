@@ -49,6 +49,7 @@ class TokenLevelEval(BaseModel):
 
 class EvaluationOutput(BaseModel):
     token_level_eval: TokenLevelEval
+    x_eval: dict = {}
 
 class Domains(BaseModel):
     domains : List[str]
@@ -99,7 +100,7 @@ class ResourceDeleteInput(BaseModel):
 class DbStatsOutput(BaseModel):
     web_resources: Dict[str, int]
     gold_standard: Dict[str, int]
-    avg_eval: Dict[str, float]
+    avg_eval: Dict[str, dict]
     avg_eval_judge: Dict[str, float]
 
 def get_supported_domains():
@@ -695,9 +696,11 @@ def get_db_stats() -> DbStatsOutput:
         """)
         for domain, f1, precision, recall in cursor.fetchall():
             avg_eval[domain] = {
-                "f1": f1 or 0.0,
-                "precision": precision or 0.0,
-                "recall": recall or 0.0
+                "token_level_eval": {
+                    "f1": f1 or 0.0,
+                    "precision": precision or 0.0,
+                    "recall": recall or 0.0
+                }
             }
 
         cursor.execute("""
