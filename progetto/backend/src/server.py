@@ -374,61 +374,75 @@ def gold_standard(url : str) -> GoldStandardOutput:
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
-    filename = domain.replace('.', '_') + '_gs.json'
-    server_dir = os.path.dirname(os.path.abspath(__file__))
-    backend_dir = os.path.dirname(server_dir)
-    project_dir = backend_dir
-
-    gs_data_dir = os.path.join(project_dir, "gs_data")
-    filepath  = os.path.join(gs_data_dir, filename)
-
-    if not os.path.exists(filepath):
-        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
-    with open(filepath, 'r', encoding='utf-8') as f:
-        gs_entries = json.load(f)
-        correct_entry = None
-        for entry in gs_entries:
-            if entry['url'] == url:
-                correct_entry = entry
-                break
-        if correct_entry is None:
-            raise HTTPException(status_code=404,detail=f"Url Non Presente : {url}")
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT wr.url, wr.domain, wr.title, wr.html_text, gs.gold_text
+            FROM web_resources wr
+            JOIN gold_standard gs ON wr.url = gs.url
+            WHERE wr.url = ?
+            """, (url,))
+        
+        row= cursor.fetchone()
+        cursor.close()
+        conn.close()
+        
+        if not row:
+            raise HTTPException(status_code=404,detail=f"URL non trovato nel database : {url}")
         
         return GoldStandardOutput(
-            url=correct_entry['url'],
-            domain=correct_entry['domain'],
-            title=correct_entry['title'],
-            html_text=correct_entry['html_text'],
-            gold_text=correct_entry['gold_text']
+            url=row[0],
+            domain=row[1],
+            title=row[2],
+            html_text=row[3],
+            gold_text=row[4]
         )
+        
+    except mariadb.Error as e:
+        print(f"DEBUG - Errore database in /gold_standard: {e}")
+        raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
     
-@app.get("/full_gold_standard")
-def full_gold_standard(domain : str) -> dict:
+@app.get("/gold_standard_urls")
+def gold_standard_urls(domain : str) -> dict:
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
-    filename = domain.replace('.', '_') + '_gs.json'
-    server_dir = os.path.dirname(os.path.abspath(__file__))
-    backend_dir = os.path.dirname(server_dir)
-    project_dir = backend_dir
-
-    gs_data_dir = os.path.join(project_dir, "gs_data")
-    filepath  = os.path.join(gs_data_dir, filename)
-    print(filepath)
-    if not os.path.exists(filepath):
-        raise HTTPException(status_code=404,detail="Gold Standard non trovato")
-    with open(filepath, 'r', encoding='utf-8') as f:
-        gs_entries = json.load(f)
-        result = []
-        for entry in gs_entries:
-            result.append(GoldStandardOutput(
-                url=entry['url'],
-                domain=entry['domain'],
-                title=entry.get('title'),
-                html_text=entry['html_text'],
-                gold_text=entry['gold_text']
-            ))
-        return {"gold_standard": result}
+    try:
+        conn = mariadb.connect(
+            user="my_username",
+            password="my_password",
+            host="db",
+            port=3306,
+            database="my_database"
+        )
+        cursor = conn.cursor()
+        
+        cursor.execute("""
+            SELECT gs.url
+            FROM gold_standard gs
+            JOIN web_resources wr ON gs.url = wr.url
+            WHERE wr.domain = ?
+            """, (domain,))
+        
+        rows= cursor.fetchall()
+        cursor.close()
+        conn.close()
+        
+        result = [row[0] for row in rows]
+        
+        return {"gold_standard_urls": result}
+    
+    except mariadb.Error as e:
+        print(f"DEBUG - Errore database in /gold_standard_urls: {e}")
+        raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
 
 @app.get("/full_gs_eval", response_model=FullEvaluationOutput)
 async def full_gs_eval(domain : str):
@@ -473,18 +487,31 @@ async def full_gs_eval(domain : str):
             
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
-
+            
+            cursor.execute("""
+                REPLACE INTO evaluations (url, domain, precision_score, recall_score, f1)
+                VALUES (?, ?, ?, ?, ?)
+            """, (url, domain, eval_result.token_level_eval.precision, eval_result.token_level_eval.recall, eval_result.token_level_eval.f1))
+            
+            judge_input = EvaluateJudge(parsed_text=parse_result.parsed_text, gold_text=gold_text)
+            judge_result = await evaluate_judge(judge_input)            
+            
+            if judge_result is not None:
+                cursor.execute("""
+                    REPLACE INTO judge_evaluations (url, domain, judge_score)
+                    VALUES (?, ?, ?)
+                """, (url, domain, judge_result.judge_score))
+                total_judge_score += judge_result.judge_score
+                
+            conn.commit()
+            
             total_precision += eval_result.token_level_eval.precision
             total_recall += eval_result.token_level_eval.recall
             total_f1 += eval_result.token_level_eval.f1
-            
-            judge_input = EvaluateJudge(parsed_text=parse_result.parsed_text, gold_text=gold_text)
-            judge_result = await evaluate_judge(judge_input)
-            
-            if judge_result is not None:
-                total_judge_score += judge_result.judge_score
-            
             count += 1
+        
+        cursor.close()
+        conn.close()
         
         avg_precision = total_precision / count if count > 0 else 0.0
         avg_recall = total_recall / count if count > 0 else 0.0

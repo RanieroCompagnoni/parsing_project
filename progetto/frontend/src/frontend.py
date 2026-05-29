@@ -157,10 +157,9 @@ async def gold_standard_fetch(request: Request, url: str = Form(...), domain: st
     
     gs_urls = []
     try:
-        gs_response = requests.get(f"{BACKEND_URL}/full_gold_standard", params={"domain": domain})
+        gs_response = requests.get(f"{BACKEND_URL}/gold_standard_urls", params={"domain": domain})
         if gs_response.status_code == 200:
-            entries = gs_response.json().get("gold_standard", [])
-            gs_urls = [entry["url"] for entry in entries]
+            gs_urls = gs_response.json().get("gold_standard_urls", [])
     except:
         pass
 
@@ -206,28 +205,59 @@ async def gold_standard_save(payload: GoldStandardSaveInput):
         print(f"DEBUG - Errore durante il salvataggio: {e}")
         return {"status": "error", "message": str(e)}
     
-#MOMENTANEO
 @app.get("/stats", response_class=HTMLResponse)
 async def stats_get(request: Request):
-    mock_stats = [
-        {"domain": "it.wikipedia.org", "count_web": 50, "count_gs": 45, "f1_avg": 0.92, "precision_avg": 0.94, "recall_avg": 0.90, "score_avg": 4.8},
-        {"domain": "reddit.com", "count_web": 40, "count_gs": 28, "f1_avg": 0.75, "precision_avg": 0.80, "recall_avg": 0.71, "score_avg": 3.2},
-        {"domain": "stackoverflow.com", "count_web": 35, "count_gs": 32, "f1_avg": 0.88, "precision_avg": 0.90, "recall_avg": 0.86, "score_avg": 4.5},
-        {"domain": "arxiv.org", "count_web": 20, "count_gs": 15, "f1_avg": 0.94, "precision_avg": 0.95, "recall_avg": 0.93, "score_avg": 4.9},
-    ]
-
+    stats=[]
     global_stats = {
-        "total_web": sum(s["count_web"] for s in mock_stats),
-        "total_gs": sum(s["count_gs"] for s in mock_stats),
-        "avg_f1": sum(s["f1_avg"] for s in mock_stats) / len(mock_stats),
-        "total_domains": len(mock_stats)
+        "total_web": 0,
+        "total_gs": 0,
+        "avg_f1": 0,
+        "total_domains": 0
     }
+    try:
+        response = requests.get(f"{BACKEND_URL}/db_stats")
+        if response.status_code == 200:
+            data = response.json()
+            
+            web_counts = data.get("web_resources", {})
+            gs_counts = data.get("gold_standard", {})
+            avg_evals = data.get("avg_eval", {})
+            avg_judges = data.get("avg_eval_judge", {})
+            
+            all_domains = set(web_counts.keys()).union(gs_counts.keys())
+            
+            total_f1_sum = 0.0
+            
+            for domain in all_domains:
+                f1_avg= avg_evals.get(domain, {}).get("f1", 0.0)
+                
+                domain_stat = {
+                    "domain": domain,
+                    "count_web": web_counts.get(domain, 0),
+                    "count_gs": gs_counts.get(domain, 0),
+                    "f1_avg": f1_avg,
+                    "precision_avg": avg_evals.get(domain, {}).get("precision", 0.0),
+                    "recall_avg": avg_evals.get(domain, {}).get("recall", 0.0),
+                    "score_avg": round(avg_judges.get(domain, 0.0), 1)
+                }
+                stats.append(domain_stat)
+                
+                global_stats["total_web"] += domain_stat["count_web"]
+                global_stats["total_gs"] += domain_stat["count_gs"]
+                total_f1_sum += f1_avg
+            
+            global_stats["total_domains"] = len(stats)
+            if len(stats) > 0:
+                global_stats["avg_f1"] = total_f1_sum / len(stats)
+            
+    except Exception as e:
+        print(f"Errore durante il recupero delle statistiche: {e}")
 
     return templates.TemplateResponse(
         request=request,
         name="stats.html",
         context={
-            "stats": mock_stats,
+            "stats": stats,
             "global": global_stats
         }
     )
