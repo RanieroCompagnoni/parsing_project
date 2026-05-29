@@ -732,7 +732,7 @@ def remove_markdown(md: str) -> str:
 
 """ TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
 
-NUM_CTX = 32000   
+NUM_CTX = 8192   
 
 
 

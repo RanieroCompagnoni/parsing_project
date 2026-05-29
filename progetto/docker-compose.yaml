@@ -13,6 +13,11 @@ services:
     volumes:
       - mariadb_data:/var/lib/mysql # Monta un volume per la persistenza dei dati
       - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-u", "my_username", "-pmy_password"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
     
   llm_judge:
     image: ollama/ollama
@@ -43,8 +48,8 @@ services:
       - LLM_JUDGE_URL=http://llm_judge:11434 # Configura l'URL del servizio LLM Judge
       - OLLAMA_HOST=http://llm_judge:11434 # Configura l'host di Ollama
     depends_on:
-      - db
-      - llm_judge
+      db:
+        condition: service_healthy # Assicura che il database sia sano prima di avviare il backend
       
   frontend:
     build: ./frontend

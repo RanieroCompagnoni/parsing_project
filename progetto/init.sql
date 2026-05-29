@@ -1,44 +1,35 @@
-CREATE TABLE web_resources (
+CREATE TABLE IF NOT EXISTS web_resources (
     url VARCHAR(255) PRIMARY KEY,
-    domain VARCHAR(255) NOT NULL,
-    title VARCHAR(255),
-    html_text LONGTEXT NOT NULL,
+    domain VARCHAR(255),
+    title TEXT,
+    html_text LONGTEXT,
     created_at DATETIME
 );
 
-CREATE TABLE gold_standard (
+CREATE TABLE IF NOT EXISTS gold_standard (
     url VARCHAR(255) PRIMARY KEY,
-    gold_text LONGTEXT NOT NULL,
+    gold_text LONGTEXT,
     created_at DATETIME,
-    FOREIGN KEY (url) REFERENCES web_resources(url)
-    ON DELETE CASCADE
+    FOREIGN KEY (url) REFERENCES web_resources(url) ON DELETE CASCADE
 );
 
-CREATE TABLE parsed_documents (
+CREATE TABLE IF NOT EXISTS parsed_documents (
     url VARCHAR(255) PRIMARY KEY,
-    domain VARCHAR(255) NOT NULL,
-    parsed_text LONGTEXT NOT NULL,
-    created_at DATETIME,
-
-    FOREIGN KEY (url) REFERENCES web_resources(url)
-    ON DELETE CASCADE
+    domain VARCHAR(255),
+    parsed_text LONGTEXT,
+    created_at DATETIME
 );
-CREATE TABLE evaluations (
-    url VARCHAR(255) PRIMARY KEY NOT NULL,
-    domain VARCHAR(255) NOT NULL,
-    f1 FLOAT,
+
+CREATE TABLE IF NOT EXISTS evaluations (
+    url VARCHAR(255) PRIMARY KEY,
+    domain VARCHAR(255),
     precision_score FLOAT,
     recall_score FLOAT,
-    created_at DATETIME,
-    FOREIGN KEY (url) REFERENCES web_resources(url)
-    ON DELETE CASCADE
+    f1 FLOAT
 );
 
-CREATE TABLE judge_evaluations (
-    url VARCHAR(255) NOT NULL PRIMARY KEY,
-    domain VARCHAR(255) NOT NULL,
-    judge_score FLOAT NOT NULL,
-    created_at DATETIME,
-    FOREIGN KEY (url) REFERENCES web_resources(url)
-    ON DELETE CASCADE
+CREATE TABLE IF NOT EXISTS judge_evaluations (
+    url VARCHAR(255) PRIMARY KEY,
+    domain VARCHAR(255),
+    judge_score FLOAT
 );
