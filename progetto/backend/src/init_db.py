@@ -40,6 +40,7 @@ for filename in os.listdir(gs_data_dir):
         for entry in entries:
             cursor.execute("INSERT IGNORE INTO web_resources (url, domain, title, html_text, created_at) VALUES (?, ?, ?, ?, NOW())",( entry["url"], entry["domain"], entry["title"], entry["html_text"]))
             cursor.execute("INSERT IGNORE INTO gold_standard (url, gold_text, created_at) VALUES (?, ?, NOW())", (entry["url"], entry["gold_text"]))
+            cursor.execute("INSERT IGNORE INTO judge_evaluations (url, domain, judge_score) VALUES (?, ?, ?)", (entry["url"], entry["domain"], round(entry["judge_score"], 2)))
 
 conn.commit()
 print("Dati di base (web_resources e gold_standard) inseriti con successo.")
@@ -55,21 +56,7 @@ cursor.execute("""
 rows = cursor.fetchall()
 print(f"Trovati {len(rows)} documenti. Inizio fase di parsing e valutazione tramite LLM (potrebbe richiedere tempo)...")
 
-print("Attendo che Ollama finisca di scaricare il modello...")
-ollama_host = os.environ.get("OLLAMA_HOST", "http://llm_judge:11434")
-modello_usato = "qwen3:4b" 
 
-for attesa in range(60):
-    try:
-        res = requests.get(f"{ollama_host}/api/tags")
-        if res.status_code == 200 and modello_usato in res.text:
-            print("Modello LLM scaricato e pronto all'uso!")
-            break
-        else:
-            print(f"Modello LLM in download da internet, attendo... ({attesa+1}/60)")
-    except requests.exceptions.RequestException:
-        print("Ollama si sta avviando, attendo...")
-    time.sleep(10)
 
 for i, (url, domain, html_text, gold_text) in enumerate(rows):
     print(f"Processando [{i+1}/{len(rows)}]: {url}")
@@ -82,10 +69,8 @@ for i, (url, domain, html_text, gold_text) in enumerate(rows):
     cursor.execute("INSERT IGNORE INTO parsed_documents (url, domain, parsed_text, created_at) VALUES (?,?,?,NOW())", (url,domain,parsed_text))    
     cursor.execute("INSERT IGNORE INTO evaluations (url, domain, f1, precision_score, recall_score) VALUES (?, ?, ?, ?, ?)", (url, domain, f1, precision, recall))
 
-    judge_result = asyncio.run(compute_evaluate_judge(parsed_text=parsed_text, gold_text=gold_text))
     
-    if judge_result is not None:
-        cursor.execute("INSERT IGNORE INTO judge_evaluations (url, domain, judge_score) VALUES (?, ?, ?)", (url, domain, judge_result.judge_score))
+    
     
     conn.commit()
     time.sleep(5)  # Piccola pausa per evitare di sovraccaricare

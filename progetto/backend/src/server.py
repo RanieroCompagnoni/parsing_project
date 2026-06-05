@@ -12,12 +12,7 @@ import ollama
 import mariadb
 import difflib
 import time
-from transformers import AutoTokenizer
 
-_tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-4B")
-
-def conta_token(testo: str) -> int:
-    return len(_tokenizer.encode(testo))
 
 
 app = FastAPI(title="Parser")
@@ -740,35 +735,73 @@ def remove_markdown(md: str) -> str:
     return text.strip()
 
 """ TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
+NUM_CTX = 8192
 
-NUM_CTX = 4092   
-
-
+def _split_netto(parsed: str, gold: str, budget_chars: int) -> List[Tuple[str, str]]:
+    tot = len(parsed) + len(gold)
+    n = max(2, (tot + budget_chars - 1) // budget_chars)  # ceiling
+    out = []
+    for i in range(n):
+        p = parsed[len(parsed) * i // n : len(parsed) * (i + 1) // n]
+        g = gold[len(gold) * i // n : len(gold) * (i + 1) // n]
+        if p.strip() or g.strip():
+            out.append((p, g))
+    return out
 
 def chunka_allineato(parsed: str, gold: str,
                      num_ctx: int = NUM_CTX,
                      soglia_ancora: int = 80) -> List[Tuple[str, str]]:
-   
+    print("STO CHUNKANDO")
     budget_chars = int((num_ctx - 1500) * 3.5)
 
-    #se parsed + gold entrano gia in una chiamata no split
     if len(parsed) + len(gold) <= budget_chars:
         return [(parsed, gold)]
 
-    #ancore: blocchi identici lunghi >= soglia_ancora
-    sm = difflib.SequenceMatcher(a=gold, b=parsed, autojunk=False)
-    ancore = [b for b in sm.get_matching_blocks() if b.size >= soglia_ancora]
-    if not ancore:
-        print("ATTENZIONE: nessuna ancora >= soglia, valuto come chunk unico")
-        return [(parsed, gold)]
+    # --- NUOVO: allineamento a livello di righe ---
+    gold_lines = gold.splitlines(keepends=True)
+    parsed_lines = parsed.splitlines(keepends=True)
 
-    # ogni coppia (parsed_chunk + gold_chunk) deve stare nel budget:
-    # i due lati sono ~uguali, quindi ognuno punta a ~meta budget
+    # SequenceMatcher su liste di righe: molto più veloce
+    sm = difflib.SequenceMatcher(a=gold_lines, b=parsed_lines, autojunk=False)
+    
+    # Riconverti i match da (indice_riga, size_righe) a (offset_char, size_char)
+    ancore_char = []
+    
+    # precalcola offset cumulativi per gold e parsed
+    gold_offsets = []
+    acc = 0
+    for l in gold_lines:
+        gold_offsets.append(acc)
+        acc += len(l)
+    
+    parsed_offsets = []
+    acc = 0
+    for l in parsed_lines:
+        parsed_offsets.append(acc)
+        acc += len(l)
+
+    for b in sm.get_matching_blocks():
+        if b.size == 0:
+            continue
+        # calcola quanti char coprono queste  righe
+        size_chars_gold = sum(len(gold_lines[b.a + k]) for k in range(b.size))
+        if size_chars_gold < soglia_ancora:
+            continue
+        ancore_char.append(difflib.Match(
+            a=gold_offsets[b.a],
+            b=parsed_offsets[b.b],
+            size=size_chars_gold
+        ))
+
+    if not ancore_char:
+        print("ATTENZIONE: nessuna ancora >= soglia, valuto come chunk unico")
+        return _split_netto(parsed, gold, budget_chars)
+
+    # da qui in poi uguale a prima, usa ancore_char invece di ancore
     soglia_target = int(budget_chars * 0.45)
 
-    #candidati punti di taglio (pos_gold, pos_parsed)
     punti_taglio = []
-    for b in ancore:
+    for b in ancore_char:
         n = max(1, b.size // soglia_target)
         for k in range(1, n + 1):
             offset = b.size * k // (n + 1)
@@ -776,7 +809,6 @@ def chunka_allineato(parsed: str, gold: str,
             punti_taglio.append((b.a + offset, b.b + offset))
     punti_taglio.sort()
 
-    #taglio quando UN LATO supera soglia_target
     chunks = []
     inizio_gold = inizio_parsed = 0
     for cut_gold, cut_parsed in punti_taglio:
@@ -787,12 +819,17 @@ def chunka_allineato(parsed: str, gold: str,
             inizio_gold, inizio_parsed = cut_gold, cut_parsed
 
     chunks.append((parsed[inizio_parsed:], gold[inizio_gold:]))
-    
-    risultato =  [(p, g) for p, g in chunks if p.strip() or g.strip()]
-    #####
+    risultato = [(p, g) for p, g in chunks if p.strip() or g.strip()]
     print(f"DEBUG chunka - chunk finali generati: {len(risultato)}")
-    #####
-    return risultato
+    risultato_finale = []
+    for p, g in risultato:
+        if len(p) + len(g) > budget_chars:
+            risultato_finale.extend(_split_netto(p, g, budget_chars))
+        else:
+            risultato_finale.append((p, g))
+
+    print(f"DEBUG chunka - chunk finali generati: {len(risultato_finale)}")
+    return risultato_finale
 
 def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
     fine = start + size
@@ -882,7 +919,7 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
         messages=[{'role': 'system', 'content': system_prompt},
                   {'role': 'user', 'content': prompt1 +  "\n\n/no_think" }],
         format=Valutazione.model_json_schema(),
-        think=False, keep_alive=-1,
+        think=False, keep_alive=0,
         options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20,
                  'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
     )
@@ -924,6 +961,8 @@ async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput
     #####
 
     for i, (parsed_chunk, gold_chunk) in enumerate(coppie):
+        
+        
         ####
         t_chunk = time.perf_counter() 
         ####
