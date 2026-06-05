@@ -11,7 +11,13 @@ import string
 import ollama
 import mariadb
 import difflib
+import time
+from transformers import AutoTokenizer
 
+_tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-4B")
+
+def conta_token(testo: str) -> int:
+    return len(_tokenizer.encode(testo))
 
 
 app = FastAPI(title="Parser")
@@ -735,7 +741,7 @@ def remove_markdown(md: str) -> str:
 
 """ TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
 
-NUM_CTX = 8192   
+NUM_CTX = 4092   
 
 
 
@@ -781,7 +787,12 @@ def chunka_allineato(parsed: str, gold: str,
             inizio_gold, inizio_parsed = cut_gold, cut_parsed
 
     chunks.append((parsed[inizio_parsed:], gold[inizio_gold:]))
-    return [(p, g) for p, g in chunks if p.strip() or g.strip()]
+    
+    risultato =  [(p, g) for p, g in chunks if p.strip() or g.strip()]
+    #####
+    print(f"DEBUG chunka - chunk finali generati: {len(risultato)}")
+    #####
+    return risultato
 
 def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
     fine = start + size
@@ -860,16 +871,34 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
     -Quando pensi di aver trovato una differenza ricontrollala, per evitare qualunque allucinazione in modo da segnalare solo differenze reali.
     -Valuta SOLO il contenuto informativo, NON la formattazione.
     """
+    
+    ####
+    print(f"DEBUG - chunk in input: parsed={len(parsed_chunk)} char, gold={len(gold_chunk)} char")
+    t0 = time.perf_counter()
+    ####
 
     response = ollama.chat(
         model=model,
         messages=[{'role': 'system', 'content': system_prompt},
-                  {'role': 'user', 'content': prompt1}],
+                  {'role': 'user', 'content': prompt1 +  "\n\n/no_think" }],
         format=Valutazione.model_json_schema(),
-        think=False, keep_alive=0,
+        think=False, keep_alive=-1,
         options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20,
                  'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
     )
+    
+    #####
+    dt = time.perf_counter() - t0
+    print(f"DEBUG - ollama.chat ha impiegato {dt:.1f}s")
+    print(f"DEBUG - token input={response.get('prompt_eval_count')} / output={response.get('eval_count')}")
+    if response.get('eval_count') and response.get('eval_duration'):
+        tps = response['eval_count'] / (response['eval_duration'] / 1e9)
+        print(f"DEBUG - {tps:.2f} tok/s")
+    # stampa il contenuto grezzo per vedere se c'è del thinking dentro
+    print(f"DEBUG - thinking={getattr(response.message, 'thinking', None)!r}")
+    print(f"DEBUG - content[:200]={response.message.content[:200]!r}")
+    #####
+    
     try:
         return Valutazione.model_validate_json(response.message.content)
     except ValidationError as e:
@@ -888,9 +917,22 @@ async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput
     somma_pesata = 0.0
     somma_pesi = 0
     feedback_parziali = []
+    
+    ######
+    print(f"DEBUG - chunk generati: {len(coppie)}")
+    t_loop = time.perf_counter()
+    #####
 
     for i, (parsed_chunk, gold_chunk) in enumerate(coppie):
+        ####
+        t_chunk = time.perf_counter() 
+        ####
+         
         val = valuta_chunk(parsed_chunk, gold_chunk, model)
+        ####
+        print(f"DEBUG - chunk {i} totale: {time.perf_counter() - t_chunk:.1f}s")
+        ####
+        
         if val is None:
             continue
         peso = len(gold_chunk)
@@ -898,7 +940,9 @@ async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput
         somma_pesi += peso
         feedback_parziali.append(f"[chunk {i}] {val.feedback}")
         print(f"DEBUG - chunk {i}: score={val.score}")
-
+    #####
+    print(f"DEBUG - loop completo: {time.perf_counter() - t_loop:.1f}s")
+    #####
     if somma_pesi == 0:
         return
 
