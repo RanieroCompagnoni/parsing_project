@@ -605,7 +605,7 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str, model: str = 'qwen3:4b') ->
     </gold_standard>
     """
     system_prompt = f""" Sei un valutatore esperto di parser web. Il tuo compito è confrontare un parsed_text (output del parser) con un gold_standard (testo atteso) e assegnare uno score di qualità.
-    Rispondi sempre in italiano e la tua risposta deve avere questa struttura esatta:
+    Rispondi sempre in italiano e la tua risposta deve avere questa struttura:
     {output_rules}
 
     IMPORTANTE:
