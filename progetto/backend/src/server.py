@@ -13,11 +13,7 @@ import mariadb
 import difflib
 import time
 
-
-
 app = FastAPI(title="Parser")
-
-
 
 class ParserOutput(BaseModel):
     url : str
@@ -27,12 +23,12 @@ class ParserOutput(BaseModel):
     parsed_text : str
 
 class Valutazione(BaseModel):
-    score : float = Field(ge=1, le=5, description="Punteggio da 1 a 5, anche in decimi")
+    score : int = Field(ge=1, le=5, description="Punteggio da 1 a 5 (intero)")
     feedback : str = Field(description="breve descrizione della qualità del parser")
 
 class llmOutput(BaseModel):
     model_name : str
-    judge_score : float
+    judge_score : int
     judge_feedback : str
     
 class EvaluateJudge(BaseModel):
@@ -109,7 +105,6 @@ def get_supported_domains():
     backend_dir = os.path.dirname(server_dir)
     project_dir = backend_dir
     file_path = os.path.join(project_dir, "domains.json")
-    print(file_path)
     with open(file_path,"r") as f:
         data = json.load(f)
         return set(data.get("domains",[]))
@@ -145,184 +140,84 @@ def get_parser_config(domain : str) -> ParserConfig:
 
 @app.get("/status", response_model=StatusOutput)
 def get_status():
-    status_report = {
-        "backend": "ok",
-        "database": "error",
-        "ollama": "error"
-    }
+    status_report = {"backend": "ok", "database": "error", "ollama": "error"}
     try:
-        conn=mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database",
-            connect_timeout=2
-        )
+        conn=mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database", connect_timeout=2)
         conn.ping()
         conn.close()
         status_report["database"] = "ok"
-    except Exception as e:
-        print(f"DEBUG - Errore connessione database: {e}")
-        status_report["database"] = "error"
+    except Exception:
+        pass
         
     try:
         ollama.list()
         status_report["ollama"] = "ok"
-    except Exception as e:
-        print(f"DEBUG - Errore connessione Ollama: {e}")
-        status_report["ollama"] = "error"
+    except Exception:
+        pass
         
     return StatusOutput(**status_report)
 
 @app.get("/db_schema")
 def get_db_schema() -> DatabaseSchemaOutput:
     try:
-        conn=mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database",
-            connect_timeout=2
-        )
+        conn=mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database", connect_timeout=2)
         cursor = conn.cursor()
+        schema = {"web_resources": {}, "gold_standard": {}}
 
-        schema = {
-            "web_resources": {},
-            "gold_standard": {}
-        }
-
-        cursor.execute("""
-            SELECT 
-                COLUMN_NAME,
-                COLUMN_TYPE,
-                COLUMN_KEY
-            FROM INFORMATION_SCHEMA.COLUMNS 
-            WHERE TABLE_SCHEMA = 'my_database' 
-                AND TABLE_NAME = 'web_resources'
-            ORDER BY ORDINAL_POSITION
-        """)
-        
+        cursor.execute("SELECT COLUMN_NAME, COLUMN_TYPE, COLUMN_KEY FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'my_database' AND TABLE_NAME = 'web_resources' ORDER BY ORDINAL_POSITION")
         for col in cursor.fetchall():
-            column_name = col[0]
-            column_type = col[1] 
-            column_key = col[2]
-
-            if column_key == 'PRI':
-                column_type += ", PK"
-            
-            schema["web_resources"][column_name] = column_type
+            c_type = col[1] + ", PK" if col[2] == 'PRI' else col[1]
+            schema["web_resources"][col[0]] = c_type
         
-        cursor.execute("""
-            SELECT 
-                COLUMN_NAME,
-                COLUMN_TYPE,
-                COLUMN_KEY
-            FROM INFORMATION_SCHEMA.COLUMNS 
-            WHERE TABLE_SCHEMA = 'my_database' 
-                AND TABLE_NAME = 'gold_standard'
-            ORDER BY ORDINAL_POSITION
-        """)
-        
+        cursor.execute("SELECT COLUMN_NAME, COLUMN_TYPE, COLUMN_KEY FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = 'my_database' AND TABLE_NAME = 'gold_standard' ORDER BY ORDINAL_POSITION")
         for col in cursor.fetchall():
-            column_name = col[0]
-            column_type = col[1]
-            column_key = col[2]
-            
-            if column_key == 'PRI':
-                column_type += ", PK"
-            
-            if column_name == 'url':
-                column_type += ", FK(web_resources.url)"
-            
-            schema["gold_standard"][column_name] = column_type
+            c_type = col[1] + ", PK" if col[2] == 'PRI' else col[1]
+            if col[0] == 'url':
+                c_type += ", FK(web_resources.url)"
+            schema["gold_standard"][col[0]] = c_type
         
         cursor.close()
         conn.close()
-        
-        return DatabaseSchemaOutput(
-            web_resources=schema["web_resources"],
-            gold_standard=schema["gold_standard"]
-        )
-            
-    except Exception as e:
-        print(f"DEBUG - Errore in /db_schema: {e}")
+        return DatabaseSchemaOutput(**schema)
+    except Exception:
         raise HTTPException(status_code=500, detail="Errore di connessione al database.")
 
 async def parse_from_html(url : str, html_text : str, title: str | None = None) -> ParserOutput:    
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
-
-    if domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(status_code=400,detail=f"Dominio non supportato : {domain}")
     
     config = get_parser_config(domain)
-
-    md_generator = DefaultMarkdownGenerator(
-        options={
-            "ignore_links" : True
-        }
-    )
-
+    md_generator = DefaultMarkdownGenerator(options={"ignore_links" : True})
     browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
-                                target_elements=config.target_elements,
-                                excluded_selector = config.excluded_selector,
-                                markdown_generator=md_generator)
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, target_elements=config.target_elements, excluded_selector = config.excluded_selector, markdown_generator=md_generator)
 
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
-        result = await crawler.arun(
-            url=f"raw:{html_text}",
-            config=crawler_cfg
-        )
-                
+        result = await crawler.arun(url=f"raw:{html_text}", config=crawler_cfg)
         if not result.success:
             raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
-        
         parsed_text = result.markdown if result.markdown else ""
         parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
-        
-        return ParserOutput(
-            url = url,
-            domain = domain,
-            title = title,
-            html_text = html_text,
-            parsed_text = parsed_text
-        )
+        return ParserOutput(url = url, domain = domain, title = title, html_text = html_text, parsed_text = parsed_text)
 
 @app.post("/parse")
 async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     url = payload.url
     local = payload.local
-    
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
 
-    if domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(status_code=400,detail=f"Dominio non supportato : {domain}")
+    if domain not in SUPPORTED_DOMAINS and not local:
+        raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
     config = get_parser_config(domain)
-
-    md_generator = DefaultMarkdownGenerator(
-        options={
-            "ignore_links" : True
-        }
-    )
-
+    md_generator = DefaultMarkdownGenerator(options={"ignore_links" : True})
     browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
-                                target_elements=config.target_elements,
-                                excluded_selector = config.excluded_selector,
-                                markdown_generator=md_generator)
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, target_elements=config.target_elements, excluded_selector = config.excluded_selector, markdown_generator=md_generator)
 
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
         if local:
             try:
-                conn = mariadb.connect(
-                    user="my_username", password="my_password",
-                    host="db", port=3306, database="my_database"
-                )
+                conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
                 cursor= conn.cursor()
                 cursor.execute("SELECT html_text, title FROM web_resources WHERE url = ?",(url,))
                 row = cursor.fetchone()
@@ -330,69 +225,29 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
                 conn.close()
                 
                 if not row:
-                    raise HTTPException(status_code=404,detail=f"URL non trovato in locale. Salvalo prima dal Gold Standard.")
+                    raise HTTPException(status_code=404,detail=f"URL non trovato in locale.")
                 
-                html_text = row[0]
-                db_title = row[1]
-                
-                result = await parse_from_html(url=url,html_text=html_text, title = db_title)
-                return result
-            except mariadb.Error as e:
-                print(f"DEBUG - Errore database in /parse locale: {e}")
-                raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
-            
+                return await parse_from_html(url=url,html_text=row[0], title = row[1])
+            except mariadb.Error:
+                raise HTTPException(status_code=500,detail=f"Errore di connessione.")
         else:
-            result = await crawler.arun(
-                url = url,
-                config = crawler_cfg
-            )
-
+            result = await crawler.arun(url = url, config = crawler_cfg)
             if not result.success or result.status_code == 404:
                 raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
-    
             parsed_text = result.markdown if result.markdown else ""
-            #pulizia numeri
             parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
-
-            return ParserOutput(
-                url = url,
-                domain = domain,
-                title = result.metadata.get("title"),
-                html_text = result.html,
-                parsed_text = parsed_text
-            )
+            return ParserOutput(url = url, domain = domain, title = result.metadata.get("title"), html_text = result.html, parsed_text = parsed_text)
 
 @app.get("/domains")
 def get_domains()->Domains:
-    return Domains(
-        domains = list(SUPPORTED_DOMAINS)
-    )
+    return Domains(domains = list(SUPPORTED_DOMAINS))
 
 @app.get("/gold_standard")
 def gold_standard(url : str) -> GoldStandardOutput:
-    parsed_url = urlparse(url)
-    domain = parsed_url.netloc
-
-    if domain not in SUPPORTED_DOMAINS:
-        raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
-    
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-        
-        cursor.execute("""
-            SELECT wr.url, wr.domain, wr.title, wr.html_text, gs.gold_text
-            FROM web_resources wr
-            JOIN gold_standard gs ON wr.url = gs.url
-            WHERE wr.url = ?
-            """, (url,))
-        
+        cursor.execute("SELECT wr.url, wr.domain, wr.title, wr.html_text, gs.gold_text FROM web_resources wr JOIN gold_standard gs ON wr.url = gs.url WHERE wr.url = ?", (url,))
         row= cursor.fetchone()
         cursor.close()
         conn.close()
@@ -400,84 +255,41 @@ def gold_standard(url : str) -> GoldStandardOutput:
         if not row:
             raise HTTPException(status_code=404,detail=f"URL non trovato nel database : {url}")
         
-        return GoldStandardOutput(
-            url=row[0],
-            domain=row[1],
-            title=row[2],
-            html_text=row[3],
-            gold_text=row[4]
-        )
-        
-    except mariadb.Error as e:
-        print(f"DEBUG - Errore database in /gold_standard: {e}")
-        raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
+        return GoldStandardOutput(url=row[0], domain=row[1], title=row[2], html_text=row[3], gold_text=row[4])
+    except mariadb.Error:
+        raise HTTPException(status_code=500,detail=f"Errore database.")
     
 @app.get("/gold_standard_urls")
 def gold_standard_urls(domain : str) -> dict:
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
-    
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-        
-        cursor.execute("""
-            SELECT gs.url
-            FROM gold_standard gs
-            JOIN web_resources wr ON gs.url = wr.url
-            WHERE wr.domain = ?
-            """, (domain,))
-        
+        cursor.execute("SELECT gs.url FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url WHERE wr.domain = ?", (domain,))
         rows= cursor.fetchall()
         cursor.close()
         conn.close()
-        
-        result = [row[0] for row in rows]
-        
-        return {"gold_standard_urls": result}
-    
-    except mariadb.Error as e:
-        print(f"DEBUG - Errore database in /gold_standard_urls: {e}")
-        raise HTTPException(status_code=500,detail=f"Errore di connessione al database.")
+        return {"gold_standard_urls": [row[0] for row in rows]}
+    except mariadb.Error:
+        raise HTTPException(status_code=500,detail=f"Errore database.")
 
 @app.get("/full_gs_eval", response_model=FullEvaluationOutput)
 async def full_gs_eval(domain : str):
     if domain not in SUPPORTED_DOMAINS:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
-    
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-        cursor.execute("""
-            SELECT gs.url, gs.gold_text
-            FROM gold_standard gs
-            JOIN web_resources wr ON gs.url = wr.url
-            WHERE wr.domain = ?
-        """, (domain,))
-        
+        cursor.execute("SELECT gs.url, gs.gold_text FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url WHERE wr.domain = ?", (domain,))
         rows = cursor.fetchall()
-        cursor.close()
-        conn.close()
         
         if not rows:
-            raise HTTPException(status_code=404, detail="Nessun Gold Standard trovato per questo dominio.")
+            cursor.close()
+            conn.close()
+            return FullEvaluationOutput(token_level_eval=TokenLevelEval(precision=0.0, recall=0.0, f1=0.0), judge_score=0.0, x_eval={})
         
-        total_precision = 0.0
-        total_recall = 0.0
-        total_f1 = 0.0
-        total_judge_score = 0.0
+        total_precision, total_recall, total_f1, total_judge_score = 0.0, 0.0, 0.0, 0.0
         count = 0
         
         for row in rows:
@@ -490,20 +302,13 @@ async def full_gs_eval(domain : str):
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
             
-            cursor.execute("""
-                REPLACE INTO evaluations (url, domain, precision_score, recall_score, f1)
-                VALUES (?, ?, ?, ?, ?)
-            """, (url, domain, eval_result.token_level_eval.precision, eval_result.token_level_eval.recall, eval_result.token_level_eval.f1))
+            cursor.execute("REPLACE INTO evaluations (url, domain, precision_score, recall_score, f1) VALUES (?, ?, ?, ?, ?)", 
+                           (url, domain, eval_result.token_level_eval.precision, eval_result.token_level_eval.recall, eval_result.token_level_eval.f1))
             
-            judge_input = EvaluateJudge(parsed_text=parse_result.parsed_text, gold_text=gold_text)
-            judge_result = await evaluate_judge(judge_input)            
-            
-            if judge_result is not None:
-                cursor.execute("""
-                    REPLACE INTO judge_evaluations (url, domain, judge_score)
-                    VALUES (?, ?, ?)
-                """, (url, domain, judge_result.judge_score))
-                total_judge_score += judge_result.judge_score
+            cursor.execute("SELECT judge_score FROM judge_evaluations WHERE url = ?", (url,))
+            j_row = cursor.fetchone()
+            if j_row and j_row[0] is not None:
+                total_judge_score += j_row[0]
                 
             conn.commit()
             
@@ -520,211 +325,149 @@ async def full_gs_eval(domain : str):
         avg_f1 = total_f1 / count if count > 0 else 0.0
         avg_judge_score = total_judge_score / count if count > 0 else 0.0
         
-        return FullEvaluationOutput(
-            token_level_eval=TokenLevelEval(
-                precision=avg_precision,
-                recall=avg_recall,
-                f1=avg_f1
-            ),
-            judge_score=avg_judge_score,
-            x_eval={}
-        )
+        return FullEvaluationOutput(token_level_eval=TokenLevelEval(precision=avg_precision, recall=avg_recall, f1=avg_f1), judge_score=avg_judge_score, x_eval={})
         
-    except mariadb.Error as e:
-        print(f"DEBUG - Errore database in /full_gs_eval: {e}")
-        raise HTTPException(status_code=500, detail="Errore di connessione al database.")
+    except mariadb.Error:
+        raise HTTPException(status_code=500, detail="Errore database.")
     
 @app.post("/add_web_resource")
 def add_web_resource(payload: WebResourceInput) -> AddDeleteOutput:
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
-
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-
         parsed_url = urlparse(payload.url)
         domain = parsed_url.netloc
         soup = BeautifulSoup(payload.html_text, "html.parser")
-        title = soup.title.string if soup.title else ""
+        title = str(soup.title.string) if soup.title and soup.title.string else ""
         cursor.execute("INSERT IGNORE INTO web_resources(url, domain, title, html_text, created_at) VALUES (?, ?, ?, ?, NOW())", (payload.url,domain,title,payload.html_text))
-
         conn.commit()
-
         cursor.close()
         conn.close()
-
         return AddDeleteOutput(status = "ok")
-    except Exception as e:
-        print(f"DEBUG - Errore in /add_web_resource: {e}")
+    except Exception:
         return AddDeleteOutput(status= "error")
     
 @app.post("/add_gold_standard")
 def add_gold_standard(payload: GoldStandardInput) -> AddDeleteOutput:
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
-
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-
         cursor.execute("SELECT url FROM web_resources where url = ?",(payload.url,))        
         if cursor.fetchone() is None:
             cursor.close()
             conn.close()
             return AddDeleteOutput(status= "error")
-
         cursor.execute("REPLACE INTO gold_standard(url, gold_text, created_at) VALUES (?, ?, NOW())", (payload.url,payload.gold_text))
-
         conn.commit()
-
         cursor.close()
         conn.close()
-
         return AddDeleteOutput(status = "ok")
-    except Exception as e:
-        print(f"DEBUG - Errore in /add_gold_standard: {e}")
+    except Exception:
         return AddDeleteOutput(status= "error")
 
 @app.delete("/web_resource")
 def delete_web_resource(payload: ResourceDeleteInput) -> AddDeleteOutput:
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
-
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-
         cursor.execute("SELECT url FROM web_resources where url = ?",(payload.url,))  
         if cursor.fetchone() is None:
             cursor.close()
             conn.close()
             return AddDeleteOutput(status= "error")
-
         cursor.execute("DELETE FROM web_resources WHERE url = ?",(payload.url,)) 
-
         conn.commit()
-
         cursor.close()
         conn.close()
-
         return AddDeleteOutput( status="ok" )
-    
-    except Exception as e:
-        print(f"DEBUG - Errore in /delete_web_resource: {e}")
+    except Exception:
         return AddDeleteOutput(status= "error")
 
 @app.delete("/gold_standard")
 def delete_gold_standard(payload: ResourceDeleteInput) -> AddDeleteOutput:
     try:
-        conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
-        )
-
+        conn = mariadb.connect(user="my_username", password="my_password", host="db", port=3306, database="my_database")
         cursor = conn.cursor()
-
         cursor.execute("SELECT url FROM gold_standard WHERE url = ?",(payload.url,))
         if cursor.fetchone() is None:
             cursor.close()
             conn.close()
             return AddDeleteOutput(status= "error")
-
         cursor.execute( "DELETE FROM gold_standard WHERE url = ?",(payload.url,))
-
         conn.commit()
-
         cursor.close()
         conn.close()
-
         return AddDeleteOutput( status="ok")
-    except Exception as e:
-        print(f"DEBUG - Errore in /delete_gold_standard: {e}")
+    except Exception:
         return AddDeleteOutput(status= "error")
 
 @app.get("/db_stats")
 def get_db_stats() -> DbStatsOutput:
     try:
         conn = mariadb.connect(
-            user="my_username",
-            password="my_password",
-            host="db",
-            port=3306,
-            database="my_database"
+            user="my_username", password="my_password",
+            host="db", port=3306, database="my_database"
         )
-
         cursor = conn.cursor()
 
-        web_resources = {}
-        gold_standard = {}
-        avg_eval = {}
-        avg_eval_judge = {}
+        db_domains = set()
+        
+        cursor.execute("SELECT domain FROM web_resources WHERE domain IS NOT NULL")
+        db_domains.update(row[0] for row in cursor.fetchall())
+        
+        cursor.execute("SELECT wr.domain FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url WHERE wr.domain IS NOT NULL")
+        db_domains.update(row[0] for row in cursor.fetchall())
+        
+        cursor.execute("SELECT domain FROM evaluations WHERE domain IS NOT NULL")
+        db_domains.update(row[0] for row in cursor.fetchall())
+        
+        cursor.execute("SELECT domain FROM judge_evaluations WHERE domain IS NOT NULL")
+        db_domains.update(row[0] for row in cursor.fetchall())
+
+        all_domains = set(SUPPORTED_DOMAINS) | db_domains
+
+        web_resources = {d: 0 for d in all_domains}
+        gold_standard = {d: 0 for d in all_domains}
+        avg_eval = {d: {"token_level_eval": {"f1": 0.0, "precision": 0.0, "recall": 0.0}} for d in all_domains}
+        avg_eval_judge = {d: 0.0 for d in all_domains}
 
         cursor.execute("SELECT domain, COUNT(*) FROM web_resources GROUP BY domain")
-        for domain, count in cursor.fetchall():
-             web_resources[domain] = count
+        for d, c in cursor.fetchall():
+            if d in web_resources: web_resources[d] = c
 
-        cursor.execute("""
-            SELECT wr.domain, COUNT(*)
-            FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url
-            GROUP BY wr.domain
-        """)
-        for domain, count in cursor.fetchall():
-            gold_standard[domain] = count
+        cursor.execute("SELECT wr.domain, COUNT(*) FROM gold_standard gs JOIN web_resources wr ON gs.url = wr.url GROUP BY wr.domain")
+        for d, c in cursor.fetchall():
+            if d in gold_standard: gold_standard[d] = c
 
-        cursor.execute("""
-            SELECT domain,
-                AVG(f1),
-                AVG(precision_score),
-                AVG(recall_score)
-            FROM evaluations
-            GROUP BY domain
-        """)
-        for domain, f1, precision, recall in cursor.fetchall():
-            avg_eval[domain] = {
-                "token_level_eval": {
-                    "f1": f1 or 0.0,
-                    "precision": precision or 0.0,
-                    "recall": recall or 0.0
+        cursor.execute("SELECT domain, AVG(f1), AVG(precision_score), AVG(recall_score) FROM evaluations GROUP BY domain")
+        for d, f, p, r in cursor.fetchall():
+            if d in avg_eval:
+                avg_eval[d] = {
+                    "token_level_eval": {
+                        "f1": float(f or 0.0), 
+                        "precision": float(p or 0.0), 
+                        "recall": float(r or 0.0)
+                    }
                 }
-            }
 
-        cursor.execute("""
-            SELECT domain, AVG(judge_score)
-            FROM judge_evaluations
-            GROUP BY domain
-        """)
-        for domain, score in cursor.fetchall():
-            avg_eval_judge[domain] = score or 0.0
+        cursor.execute("SELECT domain, AVG(judge_score) FROM judge_evaluations GROUP BY domain")
+        for d, s in cursor.fetchall():
+            if d in avg_eval_judge:
+                avg_eval_judge[d] = float(s or 0.0)
 
         cursor.close()
         conn.close()
+        
         return DbStatsOutput(
             web_resources=web_resources,
             gold_standard=gold_standard,
             avg_eval=avg_eval,
             avg_eval_judge=avg_eval_judge
         )
-    except:
-        raise HTTPException(
-            status_code=500,
-            detail="Errore nel calcolo delle statistiche"
-        )
+    except Exception as e:
+        print(f"DEBUG Stats: {e}")
+        raise HTTPException(status_code=500, detail="Errore nel calcolo delle statistiche")
+
 def remove_markdown(md: str) -> str:
     html = mistune.html(md)
     soup = BeautifulSoup(html, "html.parser")
@@ -734,12 +477,11 @@ def remove_markdown(md: str) -> str:
     text = re.sub(r'\n+', '\n', text)
     return text.strip()
 
-""" TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
 NUM_CTX = 8192
 
 def _split_netto(parsed: str, gold: str, budget_chars: int) -> List[Tuple[str, str]]:
     tot = len(parsed) + len(gold)
-    n = max(2, (tot + budget_chars - 1) // budget_chars)  # ceiling
+    n = max(2, (tot + budget_chars - 1) // budget_chars) 
     out = []
     for i in range(n):
         p = parsed[len(parsed) * i // n : len(parsed) * (i + 1) // n]
@@ -748,26 +490,16 @@ def _split_netto(parsed: str, gold: str, budget_chars: int) -> List[Tuple[str, s
             out.append((p, g))
     return out
 
-def chunka_allineato(parsed: str, gold: str,
-                     num_ctx: int = NUM_CTX,
-                     soglia_ancora: int = 80) -> List[Tuple[str, str]]:
-    print("STO CHUNKANDO")
+def chunka_allineato(parsed: str, gold: str, num_ctx: int = NUM_CTX, soglia_ancora: int = 80) -> List[Tuple[str, str]]:
     budget_chars = int((num_ctx - 1500) * 3.5)
-
     if len(parsed) + len(gold) <= budget_chars:
         return [(parsed, gold)]
 
-    # --- NUOVO: allineamento a livello di righe ---
     gold_lines = gold.splitlines(keepends=True)
     parsed_lines = parsed.splitlines(keepends=True)
-
-    # SequenceMatcher su liste di righe: molto più veloce
     sm = difflib.SequenceMatcher(a=gold_lines, b=parsed_lines, autojunk=False)
     
-    # Riconverti i match da (indice_riga, size_righe) a (offset_char, size_char)
     ancore_char = []
-    
-    # precalcola offset cumulativi per gold e parsed
     gold_offsets = []
     acc = 0
     for l in gold_lines:
@@ -783,23 +515,15 @@ def chunka_allineato(parsed: str, gold: str,
     for b in sm.get_matching_blocks():
         if b.size == 0:
             continue
-        # calcola quanti char coprono queste  righe
         size_chars_gold = sum(len(gold_lines[b.a + k]) for k in range(b.size))
         if size_chars_gold < soglia_ancora:
             continue
-        ancore_char.append(difflib.Match(
-            a=gold_offsets[b.a],
-            b=parsed_offsets[b.b],
-            size=size_chars_gold
-        ))
+        ancore_char.append(difflib.Match(a=gold_offsets[b.a], b=parsed_offsets[b.b], size=size_chars_gold))
 
     if not ancore_char:
-        print("ATTENZIONE: nessuna ancora >= soglia, valuto come chunk unico")
         return _split_netto(parsed, gold, budget_chars)
 
-    # da qui in poi uguale a prima, usa ancore_char invece di ancore
     soglia_target = int(budget_chars * 0.45)
-
     punti_taglio = []
     for b in ancore_char:
         n = max(1, b.size // soglia_target)
@@ -812,23 +536,19 @@ def chunka_allineato(parsed: str, gold: str,
     chunks = []
     inizio_gold = inizio_parsed = 0
     for cut_gold, cut_parsed in punti_taglio:
-        if (cut_gold - inizio_gold) >= soglia_target or \
-           (cut_parsed - inizio_parsed) >= soglia_target:
-            chunks.append((parsed[inizio_parsed:cut_parsed],
-                           gold[inizio_gold:cut_gold]))
+        if (cut_gold - inizio_gold) >= soglia_target or (cut_parsed - inizio_parsed) >= soglia_target:
+            chunks.append((parsed[inizio_parsed:cut_parsed], gold[inizio_gold:cut_gold]))
             inizio_gold, inizio_parsed = cut_gold, cut_parsed
 
     chunks.append((parsed[inizio_parsed:], gold[inizio_gold:]))
     risultato = [(p, g) for p, g in chunks if p.strip() or g.strip()]
-    print(f"DEBUG chunka - chunk finali generati: {len(risultato)}")
+    
     risultato_finale = []
     for p, g in risultato:
         if len(p) + len(g) > budget_chars:
             risultato_finale.extend(_split_netto(p, g, budget_chars))
         else:
             risultato_finale.append((p, g))
-
-    print(f"DEBUG chunka - chunk finali generati: {len(risultato_finale)}")
     return risultato_finale
 
 def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
@@ -837,8 +557,6 @@ def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
     if pos != -1:
         return pos - start + 1
     return offset
-
-""" TAGLIO GOLD E PARSED ALLA STESSA PARTE"""
 
 def compute_evaluation(parsed_text: str, gold_text: str):
     clean_parsed_text = remove_markdown(parsed_text)
@@ -850,14 +568,10 @@ def compute_evaluation(parsed_text: str, gold_text: str):
     extracted_token = clean_parsed_text.lower().split()
     gs_token = clean_gold_text.lower().split()
 
-    #dizionari con [token : conteggio_apparizioni_token]
     extracted_counter = Counter(extracted_token)
     gs_counter = Counter(gs_token)
-
-    #prendi solo token comuni e con il minimo di conteggio 
     intersection = extracted_counter & gs_counter
 
-    #sommo tutti i conteggi dell'intersezione (token corretti)
     correct = sum(intersection.values())
     total_extracted = sum(extracted_counter.values())
     total_gs = sum(gs_counter.values())
@@ -870,24 +584,14 @@ def compute_evaluation(parsed_text: str, gold_text: str):
 
 @app.post("/evaluate")
 def evaluate(payload: EvaluationInput) -> EvaluationOutput :
-    
     precision, recall, f1 = compute_evaluation(payload.parsed_text, payload.gold_text)
+    return EvaluationOutput(token_level_eval=TokenLevelEval(precision=precision, recall=recall, f1=f1))
 
-    return EvaluationOutput(
-        token_level_eval=TokenLevelEval(
-            precision=precision,
-            recall=recall,
-            f1=f1
-        )
-    )
-
-
-def valuta_chunk(parsed_chunk: str, gold_chunk: str,
-                 model: str = 'qwen3:4b') -> Optional[Valutazione]:
+def valuta_chunk(parsed_chunk: str, gold_chunk: str, model: str = 'qwen3:4b') -> Optional[Valutazione]:
     output_rules = """
     {
-        score : <da 1 a 5 anche in decimi>,
-        feedback : <breve descrizione della qualità del parser>
+        "score" : <da 1 a 5 intero>,
+        "feedback" : "<breve descrizione della qualità del parser>"
     }
     """
     prompt1 = f""" Devi fare una valutazione su questi 2 testi, analizzando la precisione del mio parser che ha generato in output il parsed_text e confrontarlo con il gold_standard (ovvero il testo atteso).
@@ -901,98 +605,56 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
     </gold_standard>
     """
     system_prompt = f""" Sei un valutatore esperto di parser web. Il tuo compito è confrontare un parsed_text (output del parser) con un gold_standard (testo atteso) e assegnare uno score di qualità.
-    Rispondi sempre in italiano e la tua risposta deve avere questa struttura:
+    Rispondi sempre in italiano e la tua risposta deve avere questa struttura esatta:
     {output_rules}
 
     IMPORTANTE:
     -Quando pensi di aver trovato una differenza ricontrollala, per evitare qualunque allucinazione in modo da segnalare solo differenze reali.
     -Valuta SOLO il contenuto informativo, NON la formattazione.
     """
-    
-    ####
-    print(f"DEBUG - chunk in input: parsed={len(parsed_chunk)} char, gold={len(gold_chunk)} char")
-    t0 = time.perf_counter()
-    ####
-
-    response = ollama.chat(
-        model=model,
-        messages=[{'role': 'system', 'content': system_prompt},
-                  {'role': 'user', 'content': prompt1 +  "\n\n/no_think" }],
-        format=Valutazione.model_json_schema(),
-        think=False, keep_alive=0,
-        options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20,
-                 'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
-    )
-    
-    #####
-    dt = time.perf_counter() - t0
-    print(f"DEBUG - ollama.chat ha impiegato {dt:.1f}s")
-    print(f"DEBUG - token input={response.get('prompt_eval_count')} / output={response.get('eval_count')}")
-    if response.get('eval_count') and response.get('eval_duration'):
-        tps = response['eval_count'] / (response['eval_duration'] / 1e9)
-        print(f"DEBUG - {tps:.2f} tok/s")
-    # stampa il contenuto grezzo per vedere se c'è del thinking dentro
-    print(f"DEBUG - thinking={getattr(response.message, 'thinking', None)!r}")
-    print(f"DEBUG - content[:200]={response.message.content[:200]!r}")
-    #####
-    
     try:
+        response = ollama.chat(
+            model=model,
+            messages=[{'role': 'system', 'content': system_prompt}, {'role': 'user', 'content': prompt1 +  "\n\n/no_think" }],
+            format=Valutazione.model_json_schema(),
+            think=False, keep_alive=0,
+            options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20, 'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
+        )
         return Valutazione.model_validate_json(response.message.content)
-    except ValidationError as e:
-        print("ERRORE NELLA VALIDAZIONE")
-        print(f"ERRORE - token input {response['prompt_eval_count']} / output {response['eval_count']}")
+    except Exception:
         return None
 
-
-async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput:
+async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> Optional[llmOutput]:
     model = 'qwen3:4b'
-
-    coppie = chunka_allineato(parsed_text, gold_text,
-                              num_ctx=NUM_CTX, soglia_ancora=80)
-    print(f"DEBUG - chunk generati: {len(coppie)}")
-
+    coppie = chunka_allineato(parsed_text, gold_text, num_ctx=NUM_CTX, soglia_ancora=80)
     somma_pesata = 0.0
     somma_pesi = 0
     feedback_parziali = []
     
-    ######
-    print(f"DEBUG - chunk generati: {len(coppie)}")
-    t_loop = time.perf_counter()
-    #####
-
     for i, (parsed_chunk, gold_chunk) in enumerate(coppie):
-        
-        
-        ####
-        t_chunk = time.perf_counter() 
-        ####
-         
         val = valuta_chunk(parsed_chunk, gold_chunk, model)
-        ####
-        print(f"DEBUG - chunk {i} totale: {time.perf_counter() - t_chunk:.1f}s")
-        ####
-        
         if val is None:
             continue
         peso = len(gold_chunk)
         somma_pesata += val.score * peso
         somma_pesi += peso
         feedback_parziali.append(f"[chunk {i}] {val.feedback}")
-        print(f"DEBUG - chunk {i}: score={val.score}")
-    #####
-    print(f"DEBUG - loop completo: {time.perf_counter() - t_loop:.1f}s")
-    #####
+
     if somma_pesi == 0:
-        return
+        return None
 
     return llmOutput(
         model_name=model,
-        judge_score=somma_pesata / somma_pesi,
+        judge_score=int(round(somma_pesata / somma_pesi)),
         judge_feedback=" | ".join(feedback_parziali)
     )
+
 @app.post("/evaluate_judge")
 async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
-   return await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
+   res = await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
+   if res is None:
+       raise HTTPException(status_code=500, detail="Errore modello LLM")
+   return res
 
 if __name__ == "__main__":
     import uvicorn
