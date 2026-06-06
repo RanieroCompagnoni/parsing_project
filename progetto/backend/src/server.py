@@ -98,7 +98,7 @@ class DbStatsOutput(BaseModel):
     web_resources: Dict[str, int]
     gold_standard: Dict[str, int]
     avg_eval: Dict[str, dict]
-    avg_eval_judge: Dict[str, float]
+    avg_eval_judge: Dict[str, dict]
 
 def get_supported_domains():
     server_dir = os.path.dirname(os.path.abspath(__file__))
@@ -429,7 +429,7 @@ def get_db_stats() -> DbStatsOutput:
         web_resources = {d: 0 for d in all_domains}
         gold_standard = {d: 0 for d in all_domains}
         avg_eval = {d: {"token_level_eval": {"f1": 0.0, "precision": 0.0, "recall": 0.0}} for d in all_domains}
-        avg_eval_judge = {d: 0.0 for d in all_domains}
+        avg_eval_judge = {d: {"judge_score": 0.0} for d in all_domains}
 
         cursor.execute("SELECT domain, COUNT(*) FROM web_resources GROUP BY domain")
         for d, c in cursor.fetchall():
@@ -453,7 +453,7 @@ def get_db_stats() -> DbStatsOutput:
         cursor.execute("SELECT domain, AVG(judge_score) FROM judge_evaluations GROUP BY domain")
         for d, s in cursor.fetchall():
             if d in avg_eval_judge:
-                avg_eval_judge[d] = float(s or 0.0)
+                avg_eval_judge[d] = {"judge_score": float(s or 0.0)}
 
         cursor.close()
         conn.close()
