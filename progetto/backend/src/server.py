@@ -559,6 +559,7 @@ def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
     return offset
 
 def compute_evaluation(parsed_text: str, gold_text: str):
+    print("SONO IN COMPUTE EVALUATION")
     clean_parsed_text = remove_markdown(parsed_text)
     clean_gold_text = remove_markdown(gold_text)
     
@@ -587,7 +588,8 @@ def evaluate(payload: EvaluationInput) -> EvaluationOutput :
     precision, recall, f1 = compute_evaluation(payload.parsed_text, payload.gold_text)
     return EvaluationOutput(token_level_eval=TokenLevelEval(precision=precision, recall=recall, f1=f1))
 
-def valuta_chunk(parsed_chunk: str, gold_chunk: str, model: str = 'qwen3:4b') -> Optional[Valutazione]:
+def valuta_chunk(parsed_chunk: str, gold_chunk: str,
+                 model: str = 'qwen3:4b-instruct-2507-q4_K_M') -> Optional[Valutazione]:
     output_rules = """
     {
         "score" : <da 1 a 5 intero>,
@@ -612,21 +614,47 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str, model: str = 'qwen3:4b') ->
     -Quando pensi di aver trovato una differenza ricontrollala, per evitare qualunque allucinazione in modo da segnalare solo differenze reali.
     -Valuta SOLO il contenuto informativo, NON la formattazione.
     """
+    
+    ####
+    print(f"DEBUG - chunk in input: parsed={len(parsed_chunk)} char, gold={len(gold_chunk)} char")
+    t0 = time.perf_counter()
+    ####
+
+    response = ollama.chat(
+        model=model,
+        messages=[{'role': 'system', 'content': system_prompt},
+                  {'role': 'user', 'content': prompt1 }],
+        format=Valutazione.model_json_schema(),
+        think=False, keep_alive=-1,
+        options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20,
+                 'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
+    )
+    
+    #####
+    dt = time.perf_counter() - t0
+    print(f"DEBUG - ollama.chat ha impiegato {dt:.1f}s")
+    print(f"DEBUG - token input={response.get('prompt_eval_count')} / output={response.get('eval_count')}")
+    if response.get('eval_count') and response.get('eval_duration'):
+        tps = response['eval_count'] / (response['eval_duration'] / 1e9)
+        print(f"DEBUG - {tps:.2f} tok/s")
+    # stampa il contenuto grezzo per vedere se c'è del thinking dentro
+    print(f"DEBUG - thinking={getattr(response.message, 'thinking', None)!r}")
+    print(f"DEBUG - content[:200]={response.message.content[:200]!r}")
+    #####
+    
     try:
-        response = ollama.chat(
-            model=model,
-            messages=[{'role': 'system', 'content': system_prompt}, {'role': 'user', 'content': prompt1 +  "\n\n/no_think" }],
-            format=Valutazione.model_json_schema(),
-            think=False, keep_alive=0,
-            options={'temperature': 0.7, 'top_p': 0.8, 'top_k': 20, 'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
-        )
         return Valutazione.model_validate_json(response.message.content)
     except Exception:
         return None
 
-async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> Optional[llmOutput]:
-    model = 'qwen3:4b'
-    coppie = chunka_allineato(parsed_text, gold_text, num_ctx=NUM_CTX, soglia_ancora=80)
+
+async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput:
+    model = 'qwen3:4b-instruct-2507-q4_K_M'
+
+    coppie = chunka_allineato(parsed_text, gold_text,
+                              num_ctx=NUM_CTX, soglia_ancora=80)
+    print(f"DEBUG - chunk generati: {len(coppie)}")
+
     somma_pesata = 0.0
     somma_pesi = 0
     feedback_parziali = []
@@ -651,10 +679,8 @@ async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> Optional[
 
 @app.post("/evaluate_judge")
 async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
-   res = await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
-   if res is None:
-       raise HTTPException(status_code=500, detail="Errore modello LLM")
-   return res
+    print("ORA SONO NEL LLM JUDGE")
+    return await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
 
 if __name__ == "__main__":
     import uvicorn
