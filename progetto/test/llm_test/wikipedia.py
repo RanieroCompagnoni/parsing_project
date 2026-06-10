@@ -60,7 +60,7 @@ async def eval(url : str) ->str:
     elif "variety.com" in url_crawl.strip('/'):
         target_e = ["article"]
     elif "discogs" in url_crawl.strip("/"):
-        target_e = ["tr, h1,  li"]
+        target_e = ["tr, h1, li"]
     else:
         target_e = ["p,h1,h2,h3,li"]
     
@@ -69,14 +69,14 @@ async def eval(url : str) ->str:
             "ignore_links" : True
         }
     )
-    ex_select = 'div#esi-footer-root, div[id^="__header_root_"] , div.nav-wrapper,  div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle'
-    nuovo_test = " table.releases_mxLkA,div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, header, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
+    ex_select = '[class*="mobileReleasesPath"], [class*="profileContainerMobile"],div#esi-footer-root, div[id^="__header_root_"] , div.nav-wrapper,  div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox,  div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle'
     
     browser_cfg = BrowserConfig(headless=False)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS,
                                    target_elements=target_e,
                                    excluded_selector=ex_select,
                                    markdown_generator=md_generator,
+                                    #wait_for="css:a[href*='/release/']",
                                    )
     """
     manca la gestione delle liste <ul><li> (si perde un po' di info) ma 
@@ -89,14 +89,22 @@ async def eval(url : str) ->str:
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
         
         result = await crawler.arun(
-            url = url_crawl,
+            url = f"raw:{url_crawl}",
             config = crawler_cfg
         )
         html_text = result.html
         with open("codicesorgente.txt", "w", encoding="utf-8") as out:
             out.write(html_text)
+            
         output = result.markdown
-        print(output)
+        output = re.sub(r'\*\*(.*?)\*\*', r'\1', output)
+        #toglie simboli _ _ parole in corsivo
+        output = re.sub(r'_(.*?)_', r'\1', output)
+        #pulizia ** non matchati
+        output = re.sub(r'\*\*', '', output)
+        output = re.sub(r'\|', '', output)
+        
+        
         
         with open("output.md", "w", encoding='utf-8') as f:
             f.write(output)
@@ -121,12 +129,7 @@ async def eval(url : str) ->str:
         
         
         #pulisce il markdown finale
-        output = re.sub(r'\*\*(.*?)\*\*', r'\1', output)
-        #toglie simboli _ _ parole in corsivo
-        output = re.sub(r'_(.*?)_', r'\1', output)
-        #pulizia ** non matchati
-        output = re.sub(r'\*\*', '', output)
-        output = re.sub(r'\|', '', output)
+        
         
         
         output = re.sub(r'\[\d+\]', '', output)
@@ -144,15 +147,20 @@ async def eval(url : str) ->str:
 
 
 async def main():
-    with open("/home/asteh/parsing_project/progetto/gs_data/www_discogs_com_gs.json", "r", encoding="utf-8") as f:
+    with open("/home/asteh/parsing_project/progetto/test/llm_test/disco.json", "r", encoding="utf-8") as f:
         dati = json.load(f)   # dati è una lista di dizionari
     
-    for entry in dati:
-        print(entry['url'])
-        nuovo_html = await eval(entry['url'])
-        entry['html_text'] = nuovo_html
+    for entry in dati['gold_standard']:
+        
+        #print(entry['url'])
+        nuovo_html = await eval(entry['html_text'])
+        #entry['html_text'] = nuovo_html
     
-    with open("/home/asteh/parsing_project/progetto/gs_data/www_discogs_com_gs.json", "w", encoding="utf-8") as f:
-        json.dump(dati, f, ensure_ascii=False, indent=2)
+    #with open("/home/asteh/parsing_project/progetto/gs_data/www_discogs_com_gs.json", "w", encoding="utf-8") as f:
+    #    json.dump(dati, f, ensure_ascii=False, indent=2)
     
-asyncio.run(eval("https://www.discogs.com/it/artist/1124645-Taylor-Swift"))
+asyncio.run(main())
+
+
+#https://www.discogs.com/artist/45467-Pink-Floyd
+#https://www.discogs.com/it/artist/1124645-Taylor-Swift

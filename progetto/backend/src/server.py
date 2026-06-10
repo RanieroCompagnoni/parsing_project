@@ -125,7 +125,7 @@ def get_parser_config(domain : str) -> ParserConfig:
         ),
         "www.discogs.com" : ParserConfig(
             target_elements= ["tr, h1, li"],
-            excluded_selector=  ex_selector_discogs
+            excluded_selector=  ex_selector_discogs,
         ),
         "variety.com" : ParserConfig(
             target_elements= ["article"],
@@ -218,8 +218,8 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     config = get_parser_config(domain)
     md_generator = DefaultMarkdownGenerator(options={"ignore_links" : True})
     browser_cfg = BrowserConfig(headless=True)
-    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, target_elements=config.target_elements, excluded_selector = config.excluded_selector, markdown_generator=md_generator)
-
+    crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, target_elements=config.target_elements, excluded_selector = config.excluded_selector, markdown_generator=md_generator,  wait_for="css:a[href*='/release/']" if domain == "www.discogs.com" else None)
+    print("ECCO LA RISPOSTA DEL BOOL : " + "css:a[href*='/release/']" if domain == "www.discogs.com" else None)
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
         if local:
             try:
