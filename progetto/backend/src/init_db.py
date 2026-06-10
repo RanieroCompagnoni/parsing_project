@@ -65,7 +65,7 @@ for i, (url, domain, html_text, gold_text) in enumerate(rows):
     parsed_text = parsed_output.parsed_text
 
     precision, recall, f1 = compute_evaluation(parsed_text, gold_text)
-    
+    print(f"RIGAAAAAAAAAAAA : {url} DAL DB {precision} {recall} {f1}")
     cursor.execute("INSERT IGNORE INTO parsed_documents (url, domain, parsed_text, created_at) VALUES (?,?,?,NOW())", (url,domain,parsed_text))    
     cursor.execute("INSERT IGNORE INTO evaluations (url, domain, f1, precision_score, recall_score) VALUES (?, ?, ?, ?, ?)", (url, domain, f1, precision, recall))
 

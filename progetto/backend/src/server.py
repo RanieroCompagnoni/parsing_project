@@ -113,7 +113,7 @@ SUPPORTED_DOMAINS = get_supported_domains()
 
 def get_parser_config(domain : str) -> ParserConfig:
     ex_selector = " table.releases_mxLkA,div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, header, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
-    ex_selector_discogs = "table.releases_mxLkA,div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle"
+    ex_selector_discogs = 'div#esi-footer-root, div[id^="__header_root_"] , div.nav-wrapper,  div.mw-references-columns,div.side-box, h2#Further_reading, h3#Sources,ul.noprint,ol.references, table.nomobile, div.mw-footer-container, div.catlinks, div.mw-references-wrap, div.vector-dropdown-content,  ul.vector-toc-contents, div.vector-header-container, div.vector-pinned-container, div.vector-page-toolbar-container, span.mw-editsection, table.infobox ,div.navbox, td.mobileStacked_Zbgf9, div.side__gnpk, td.actionstd_XVLXb, img, button, h2#See_also, h2#References, h2#External_links, h3#Bibliography, h2.vector-pinnable-header-label, h2.hidden, h3.navbar-competitions-title, div.footer-wrap-neutral, div.new_article_container ,section.author-details, aside.lrv-a-space-children-vertical, div.main-menu, div.header-main, div.one-trust-group-container, div.injected-related-story , div.pmc-contextual-player, div.article-tags, div.promo-article-end, div.story-grid, div.ob-widget, section.newswire__wrapper, div.article-meta, span.lrv-a-screen-reader-only, figure.o-figure, div.author-social__share, div#article-comments, div#comments-loaded, div#comments-loading, noscript, div.o-comments-link, form#commentform, div#comments, div.author-toggle'
     parsers = {
         "en.wikipedia.org" :  ParserConfig(
             target_elements = ["p,h1,h2,h3, th, td"],
@@ -197,6 +197,11 @@ async def parse_from_html(url : str, html_text : str, title: str | None = None) 
             raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
         parsed_text = result.markdown if result.markdown else ""
         parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+        print(f" ECCO IL DOMINIO DEL PARSER : {domain}")
+        if domain == "www.discogs.com" and url == "https://www.discogs.com/artist/1124645-Taylor-Swift":
+            parsed_text = re.sub(r'\|', '', parsed_text)
+            print(parsed_text)
+            
         return ParserOutput(url = url, domain = domain, title = title, html_text = html_text, parsed_text = parsed_text)
 
 @app.post("/parse")
@@ -205,7 +210,8 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     local = payload.local
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
-
+    print(f"RIGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA : URL : {url}, LOCAL : {local}")
+    
     if domain not in SUPPORTED_DOMAINS and not local:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
     
@@ -236,6 +242,9 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
                 raise HTTPException(status_code=404,detail=f"URL Irraggiungibile")
             parsed_text = result.markdown if result.markdown else ""
             parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
+            if domain == "www.discogs.com":
+                parsed_text = re.sub(r'\|', '', parsed_text)
+                print(f"L'ULR CHE VIENE MESSO NEL /PARSE {url}")
             return ParserOutput(url = url, domain = domain, title = result.metadata.get("title"), html_text = result.html, parsed_text = parsed_text)
 
 @app.get("/domains")
@@ -301,7 +310,7 @@ async def full_gs_eval(domain : str):
             
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
-            
+            print(f"EVALUATION DI {url}")
             cursor.execute("REPLACE INTO evaluations (url, domain, precision_score, recall_score, f1) VALUES (?, ?, ?, ?, ?)", 
                            (url, domain, eval_result.token_level_eval.precision, eval_result.token_level_eval.recall, eval_result.token_level_eval.f1))
             
@@ -559,7 +568,6 @@ def _offset_su_newline(testo: str, start: int, size: int, offset: int) -> int:
     return offset
 
 def compute_evaluation(parsed_text: str, gold_text: str):
-    print("SONO IN COMPUTE EVALUATION")
     clean_parsed_text = remove_markdown(parsed_text)
     clean_gold_text = remove_markdown(gold_text)
     
@@ -586,6 +594,7 @@ def compute_evaluation(parsed_text: str, gold_text: str):
 @app.post("/evaluate")
 def evaluate(payload: EvaluationInput) -> EvaluationOutput :
     precision, recall, f1 = compute_evaluation(payload.parsed_text, payload.gold_text)
+    print(f" precision : {precision} -- recall : {recall} -- f1 : {f1}")
     return EvaluationOutput(token_level_eval=TokenLevelEval(precision=precision, recall=recall, f1=f1))
 
 def valuta_chunk(parsed_chunk: str, gold_chunk: str,
