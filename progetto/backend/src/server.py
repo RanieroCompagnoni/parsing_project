@@ -197,10 +197,8 @@ async def parse_from_html(url : str, html_text : str, title: str | None = None) 
             raise HTTPException(status_code=500,detail=f"Errore nel parsing del contenuto locale.")
         parsed_text = result.markdown if result.markdown else ""
         parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
-        print(f" ECCO IL DOMINIO DEL PARSER : {domain}")
         if domain == "www.discogs.com" and url == "https://www.discogs.com/artist/1124645-Taylor-Swift":
             parsed_text = re.sub(r'\|', '', parsed_text)
-            print(parsed_text)
             
         return ParserOutput(url = url, domain = domain, title = title, html_text = html_text, parsed_text = parsed_text)
 
@@ -210,7 +208,6 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     local = payload.local
     parsed_url = urlparse(url)
     domain = parsed_url.netloc
-    print(f"RIGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA : URL : {url}, LOCAL : {local}")
     
     if domain not in SUPPORTED_DOMAINS and not local:
         raise HTTPException(status_code=404,detail=f"Dominio non supportato : {domain}")
@@ -219,7 +216,6 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
     md_generator = DefaultMarkdownGenerator(options={"ignore_links" : True})
     browser_cfg = BrowserConfig(headless=True)
     crawler_cfg = CrawlerRunConfig(cache_mode=CacheMode.BYPASS, target_elements=config.target_elements, excluded_selector = config.excluded_selector, markdown_generator=md_generator,  wait_for="css:a[href*='/release/']" if domain == "www.discogs.com" else None)
-    print("ECCO LA RISPOSTA DEL BOOL : " + "css:a[href*='/release/']" if domain == "www.discogs.com" else None)
     async with AsyncWebCrawler(config=browser_cfg) as crawler:
         if local:
             try:
@@ -244,7 +240,6 @@ async def parse_url_endpoint(payload: ParseInput) -> ParserOutput:
             parsed_text = re.sub(r'\[\d+\]', '', parsed_text)
             if domain == "www.discogs.com":
                 parsed_text = re.sub(r'\|', '', parsed_text)
-                print(f"L'ULR CHE VIENE MESSO NEL /PARSE {url}")
             return ParserOutput(url = url, domain = domain, title = result.metadata.get("title"), html_text = result.html, parsed_text = parsed_text)
 
 @app.get("/domains")
@@ -310,7 +305,6 @@ async def full_gs_eval(domain : str):
             
             eval_input = EvaluationInput(parsed_text=parse_result.parsed_text, gold_text=gold_text)
             eval_result = evaluate(eval_input)
-            print(f"EVALUATION DI {url}")
             cursor.execute("REPLACE INTO evaluations (url, domain, precision_score, recall_score, f1) VALUES (?, ?, ?, ?, ?)", 
                            (url, domain, eval_result.token_level_eval.precision, eval_result.token_level_eval.recall, eval_result.token_level_eval.f1))
             
@@ -594,7 +588,6 @@ def compute_evaluation(parsed_text: str, gold_text: str):
 @app.post("/evaluate")
 def evaluate(payload: EvaluationInput) -> EvaluationOutput :
     precision, recall, f1 = compute_evaluation(payload.parsed_text, payload.gold_text)
-    print(f" precision : {precision} -- recall : {recall} -- f1 : {f1}")
     return EvaluationOutput(token_level_eval=TokenLevelEval(precision=precision, recall=recall, f1=f1))
 
 def valuta_chunk(parsed_chunk: str, gold_chunk: str,
@@ -624,10 +617,7 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
     -Valuta SOLO il contenuto informativo, NON la formattazione.
     """
     
-    ####
-    print(f"DEBUG - chunk in input: parsed={len(parsed_chunk)} char, gold={len(gold_chunk)} char")
-    t0 = time.perf_counter()
-    ####
+    
 
     response = ollama.chat(
         model=model,
@@ -639,17 +629,8 @@ def valuta_chunk(parsed_chunk: str, gold_chunk: str,
                  'min_p': 0, 'num_ctx': NUM_CTX, 'presence_penalty': 1.5}
     )
     
-    #####
-    dt = time.perf_counter() - t0
-    print(f"DEBUG - ollama.chat ha impiegato {dt:.1f}s")
-    print(f"DEBUG - token input={response.get('prompt_eval_count')} / output={response.get('eval_count')}")
-    if response.get('eval_count') and response.get('eval_duration'):
-        tps = response['eval_count'] / (response['eval_duration'] / 1e9)
-        print(f"DEBUG - {tps:.2f} tok/s")
-    # stampa il contenuto grezzo per vedere se c'è del thinking dentro
-    print(f"DEBUG - thinking={getattr(response.message, 'thinking', None)!r}")
-    print(f"DEBUG - content[:200]={response.message.content[:200]!r}")
-    #####
+
+
     
     try:
         return Valutazione.model_validate_json(response.message.content)
@@ -688,7 +669,6 @@ async def compute_evaluate_judge(parsed_text: str, gold_text : str) -> llmOutput
 
 @app.post("/evaluate_judge")
 async def evaluate_judge(data : EvaluateJudge) -> llmOutput:
-    print("ORA SONO NEL LLM JUDGE")
     return await compute_evaluate_judge(parsed_text=data.parsed_text, gold_text=data.gold_text)
 
 if __name__ == "__main__":
