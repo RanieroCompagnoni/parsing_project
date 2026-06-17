@@ -480,7 +480,7 @@ def remove_markdown(md: str) -> str:
     text = re.sub(r'\n+', '\n', text)
     return text.strip()
 
-NUM_CTX = 8192
+NUM_CTX = 4096
 
 def _split_netto(parsed: str, gold: str, budget_chars: int) -> List[Tuple[str, str]]:
     tot = len(parsed) + len(gold)
@@ -494,7 +494,7 @@ def _split_netto(parsed: str, gold: str, budget_chars: int) -> List[Tuple[str, s
     return out
 
 def chunka_allineato(parsed: str, gold: str, num_ctx: int = NUM_CTX, soglia_ancora: int = 80) -> List[Tuple[str, str]]:
-    budget_chars = int((num_ctx - 1500) * 3.5)
+    budget_chars = int((num_ctx - 1500) * 2.5)
     if len(parsed) + len(gold) <= budget_chars:
         return [(parsed, gold)]
 

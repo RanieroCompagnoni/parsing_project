@@ -25,12 +25,12 @@
 
     <div class="row g-4 mb-4">
         <div class="col-md-8">
-            <div class="card h-100 shadow-sm border-0">
+            <div class="card h-100 shadow-sm border-0 d-flex flex-column">
                 <div class="card-header bg-sapienza text-white d-flex justify-content-between align-items-center py-3">
                     <span class="fw-bold"><i class="bi bi-code-slash me-2"></i>HTML scaricato</span>
                     <button id="copyBtn" class="btn btn-sm btn-outline-light" onclick="copyHTML()"><i class="bi bi-clipboard"></i> Copia HTML</button>                </div>
-                <div class="card-body p-0">
-                    <pre class="m-0 p-3 code-scroll bg-light" id="htmlViewer"><code>{{ downloaded_html if downloaded_html else 'Nessun HTML caricato. Inserisci un URL e clicca su Carica.' }}</code></pre>
+                <div class="card-body p-0 d-flex flex-column">
+                    <pre class="m-0 p-3 code-scroll bg-light flex-grow-1" id="htmlViewer"><code>{{ downloaded_html if downloaded_html else 'Nessun HTML caricato. Inserisci un URL e clicca su Carica.' }}</code></pre>
                 </div>
             </div>
         </div>
@@ -53,7 +53,9 @@
                             <tr>
                                 <td class="small text-truncate" style="max-width: 150px;">{{ gs_url }}</td>
                                 <td class="text-center">
-                                    <button class="btn btn-outline-danger btn-sm border-0"><i class="bi bi-trash"></i></button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm border-0" onclick="deleteUrl('{{ gs_url }}')">
+                                        <i class="bi bi-trash"></i>
+                                    </button>
                                 </td>
                             </tr>
                             {% endfor %}
@@ -72,16 +74,43 @@
             <span class="fw-bold"><i class="bi bi-pencil-square me-2"></i>Gold text</span>
         </div>
         <div class="card-body p-0">
-            <textarea name="gold_text" class="form-control border-0 p-3" rows="8" placeholder="Incolla qui il testo pulito estratto manualmente dalla pagina..."></textarea>
+            <textarea id="gold-text-input" name="gold_text" class="form-control border-0 p-3" rows="8" placeholder="Incolla qui il testo pulito estratto manualmente dalla pagina..."></textarea>
         </div>
     </div>
 
     <div class="text-center mb-5">
-        <button type="button" class="btn btn-sapienza px-5 py-3 fs-5 shadow rounded-pill">
+        <button type="button" id="save-btn" class="btn btn-sapienza px-5 py-3 fs-5 shadow rounded-pill">
             <i class="bi bi-cloud-arrow-up-fill me-2"></i>Salva nel database
         </button>
     </div>
 </div>
+
+<div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1050;">
+    <div id="saveToast" class="toast align-items-center text-white border-0" role="alert" aria-live="assertive" aria-atomic="true">
+        <div class="d-flex">
+            <div class="toast-body fw-bold" id="toastMessage">
+                </div>
+            <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content border-0 shadow">
+        <div class="modal-header bg-danger text-white">
+          <h5 class="modal-title"><i class="bi bi-exclamation-triangle"></i> Conferma eliminazione</h5>
+          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          Sei sicuro di voler eliminare questo URL? L'operazione è irreversibile e cancellerà anche tutte le valutazioni associate.
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Annulla</button>
+          <button type="button" class="btn btn-danger" id="confirmDeleteBtn">Elimina definitivamente</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
 <script>
     function copyHTML() {
@@ -105,6 +134,117 @@
             console.error('Errore durante la copia negli appunti: ', err);
             alert('Impossibile copiare il testo in automatico.');
         });
+    }
+
+    document.getElementById('save-btn').addEventListener('click', async function() {
+        const url = "{{ url | default('') }}";
+        const domain = "{{ selected_domain | default('') }}";
+        const htmlText = document.getElementById('htmlViewer').innerText;
+        const goldText = document.getElementById('gold-text-input').value;
+
+        const toastEl = document.getElementById('saveToast');
+        const toastMsg = document.getElementById('toastMessage');
+        const bsToast = new bootstrap.Toast(toastEl, { delay: 2500 });
+
+        function showToast(message, isSuccess) {
+            toastMsg.innerText = message;
+            if (isSuccess) {
+                toastEl.classList.remove('bg-danger');
+                toastEl.classList.add('bg-success');
+            } else {
+                toastEl.classList.remove('bg-success');
+                toastEl.classList.add('bg-danger');
+            }
+            bsToast.show();
+        }
+
+        if (!url || !domain) {
+            showToast("Devi prima caricare un HTML inserendo un URL e selezionando il dominio!", false);
+            return;
+        }
+
+        if (!goldText.trim()) {
+            showToast("Devi incollare il Gold Text prima di salvare!", false);
+            return;
+        }
+
+        const btn = document.getElementById('save-btn');
+        const originalHTML = btn.innerHTML;
+        btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>Salvataggio...';
+        btn.classList.add('disabled');
+
+        const payload = {
+            domain: domain,
+            url: url,
+            html_text: htmlText,
+            gold_text: goldText
+        };
+
+        try {
+            const response = await fetch('/gold-standard/save', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+
+            if (result.status === "success") {
+                showToast("Documento salvato con successo nel Gold Standard!", true);
+                setTimeout(() => {
+                    window.location.reload();
+                }, 2000);
+            } else {
+                showToast("Errore: " + result.message, false);
+                btn.innerHTML = originalHTML;
+                btn.classList.remove('disabled');
+            }
+        } catch (error) {
+            showToast("Errore di connessione al server.", false);
+            btn.innerHTML = originalHTML;
+            btn.classList.remove('disabled');
+        }
+    });
+    async function deleteUrl(urlToDelete) {
+        // 1. Mostriamo la modale
+        const modal = new bootstrap.Modal(document.getElementById('deleteModal'));
+        modal.show();
+
+        // 2. Gestiamo il click sul tasto rosso dentro la modale
+        document.getElementById('confirmDeleteBtn').onclick = async function() {
+            modal.hide(); // Chiudiamo la modale
+            
+            const toastEl = document.getElementById('saveToast');
+            const toastMsg = document.getElementById('toastMessage');
+            const bsToast = new bootstrap.Toast(toastEl, { delay: 2000 });
+
+            try {
+                const response = await fetch('/gold-standard/delete', {
+                    method: 'DELETE',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ url: urlToDelete })
+                });
+
+                const result = await response.json();
+
+                if (result.status === "success") {
+                    toastMsg.innerText = "URL eliminato con successo!";
+                    toastEl.classList.remove('bg-danger');
+                    toastEl.classList.add('bg-success');
+                    bsToast.show();
+                    setTimeout(() => window.location.reload(), 1500);
+                } else {
+                    throw new Error(result.message);
+                }
+            } catch (error) {
+                toastMsg.innerText = "Errore: " + error.message;
+                toastEl.classList.remove('bg-success');
+                toastEl.classList.add('bg-danger');
+                bsToast.show();
+            }
+        };
     }
 </script>
 {% endblock %}

@@ -213,11 +213,16 @@
 }
 
 .code-scroll {
-    height: 350px;
+    /* height: 350px; <-- ELIMINA QUESTA RIGA TOTALMENTE */
+    min-height: 350px; /* Assicura che non sia troppo piccolo se ci sono pochi URL a destra */
+    max-height: 700px; /* Mette un limite per evitare che diventi lungo 3 metri */
     overflow-y: auto;
+    overflow-x: hidden;
     font-family: 'Consolas', 'Courier New', monospace;
     font-size: 0.85rem;
     white-space: pre-wrap;
+    word-wrap: break-word;
+    word-break: break-all;
     color: #333;
     background: transparent;
 }
