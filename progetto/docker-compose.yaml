@@ -12,7 +12,7 @@ services:
       - "3306:3306"
     volumes:
       - mariadb_data:/var/lib/mysql # Monta un volume per la persistenza dei dati
-      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+      - ./mariadb_data/init.sql:/docker-entrypoint-initdb.d/init.sql
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-u", "my_username", "-pmy_password"]
       interval: 5s
