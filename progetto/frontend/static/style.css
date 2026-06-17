@@ -213,11 +213,15 @@
 }
 
 .code-scroll {
-    height: 350px;
+    min-height: 350px;
+    max-height: 700px;
     overflow-y: auto;
+    overflow-x: hidden;
     font-family: 'Consolas', 'Courier New', monospace;
     font-size: 0.85rem;
     white-space: pre-wrap;
+    word-wrap: break-word;
+    word-break: break-all;
     color: #333;
     background: transparent;
 }

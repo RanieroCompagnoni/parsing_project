@@ -53,12 +53,22 @@ async def tester_get(request: Request):
     except:
         domains = []
     
+    all_gs_urls = []
+    for d in domains:
+        try:
+            gs_res = requests.get(f"{BACKEND_URL}/gold_standard_urls", params={"domain": d})
+            if gs_res.status_code == 200:
+                all_gs_urls.extend(gs_res.json().get("gold_standard_urls", []))
+        except:
+            pass
+    
     return templates.TemplateResponse(
         request=request,
         name="tester.html",
         context={
             "domains": domains,
             "parsed_output": None,
+            "gs_urls_list": all_gs_urls
         }
     )
 
@@ -103,7 +113,20 @@ async def tester_post(request: Request, url: str = Form(...), mode: str = Form(.
     except Exception as e:
         error_message = f"Errrore di connessione al backend: {str(e)}"
         
-    mock_gs_urls = []
+    try:
+        dom_response = requests.get(f"{BACKEND_URL}/domains")
+        domains = dom_response.json().get("domains", [])
+    except:
+        domains = []
+
+    all_gs_urls = []
+    for d in domains:
+        try:
+            gs_res = requests.get(f"{BACKEND_URL}/gold_standard_urls", params={"domain": d})
+            if gs_res.status_code == 200:
+                all_gs_urls.extend(gs_res.json().get("gold_standard_urls", []))
+        except:
+            pass
     
     return templates.TemplateResponse(
         request=request,
@@ -115,10 +138,10 @@ async def tester_post(request: Request, url: str = Form(...), mode: str = Form(.
             "error_message": error_message,
             "llm_judge": llm_judge,
             "url": url,
-            "gs_urls_list": mock_gs_urls
+            "gs_urls_list": all_gs_urls
         }
     )
-    #MOMENTANEO
+
 @app.get("/gold-standard", response_class=HTMLResponse)
 async def gold_standard_get(request: Request):
     try:
@@ -203,6 +226,29 @@ async def gold_standard_save(payload: GoldStandardSaveInput):
     
     except Exception as e:
         print(f"DEBUG - Errore durante il salvataggio: {e}")
+        return {"status": "error", "message": str(e)}
+
+class DeleteInput(BaseModel):
+    url: str
+
+@app.delete("/gold-standard/delete")
+async def gold_standard_delete(payload: DeleteInput):
+    try:
+        res_gs = requests.delete(
+            f"{BACKEND_URL}/gold_standard",
+            json={"url": payload.url}
+        )
+        res_web = requests.delete(
+            f"{BACKEND_URL}/web_resource",
+            json={"url": payload.url}
+        )
+        
+        if res_gs.status_code == 200 or res_web.status_code == 200:
+            return {"status": "success"}
+        else:
+            return {"status": "error", "message": "Impossibile eliminare la risorsa dal backend."}
+    except Exception as e:
+        print(f"DEBUG - Errore durante l'eliminazione: {e}")
         return {"status": "error", "message": str(e)}
     
 @app.get("/stats", response_class=HTMLResponse)

@@ -4,12 +4,18 @@
 <div class="tester-container mt-4">
     
     <div class="tester-input-section mb-4">
-        <form action="/tester" method="post">
+        <form action="/tester" method="post" id="tester-form">
             <div class="row mb-4 align-items-center">
                 
                 <div class="col-md-8">
                     <label class="form-label fw-bold">URL di test</label>
-                    <input type="url" name="url" class="form-control form-control-lg url-input" placeholder="https://it.wikipedia.org/wiki/..." value="{{ url | default('') }}" required>
+                    <input type="url" name="url" list="gs-urls" class="form-control form-control-lg url-input" placeholder="https://it.wikipedia.org/wiki/..." value="{{ url | default('') }}" required>
+
+                    <datalist id="gs-urls">
+                        {% for gs_url in gs_urls_list %}
+                            <option value="{{ gs_url }}"></option>
+                        {% endfor %}
+                    </datalist>
                 </div>
                 
                 <div class="col-md-4">
@@ -29,7 +35,7 @@
                 </div>
             </div>
 
-            <button type="submit" class="btn btn-sapienza w-100 py-3 fs-5 rounded-3">
+            <button type="submit" id="submit-btn" class="btn btn-sapienza w-100 py-3 fs-5 rounded-3">
                 <i class="bi bi-play-fill me-2"></i>Esegui parsing e valutazione
             </button>
         </form>
@@ -105,4 +111,16 @@
                 </div>
             </div>
 
-        </div> </div> {% endif %} {% endif %} </div> {% endblock %}
+        </div> </div> {% endif %} {% endif %} </div>
+        
+        <script>
+            document.getElementById('tester-form').addEventListener('submit', function() {
+                const btn = document.getElementById('submit-btn');
+
+                btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Elaborazione in corso (potrebbe richiedere diversi minuti)...';
+
+                btn.classList.add('disabled');
+                btn.style.pointerEvents = 'none';
+            });
+        </script>
+        {% endblock %}
