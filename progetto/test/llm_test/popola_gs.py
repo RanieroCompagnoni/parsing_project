@@ -31,7 +31,7 @@ async def main():
         for i, rec in enumerate(data):
             print(x, rec['url'])
             x = x +1
-            if "judge_score" in rec:          # ripresa dopo interruzione
+            if rec['judge_score'] != 0:          # ripresa dopo interruzione
                 continue
 
             # 1) parsing dell'html (nessun DB)
